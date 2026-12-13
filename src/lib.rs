@@ -7,6 +7,7 @@ pub mod editor_cursor;
 pub mod editor_tabs;
 pub mod file_actions;
 pub mod file_browser;
+pub mod find_replace;
 pub mod lsp_actions;
 pub mod lsp_client;
 pub mod lsp_local;

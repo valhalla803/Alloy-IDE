@@ -12,6 +12,7 @@ use crate::editor_cursor::{
     compute_selection_spans, line_col_to_byte, move_cursor,
 };
 use crate::editor_tabs::{EditorTab, EditorTabManager};
+use crate::find_replace::FindState;
 use crate::syntax::VisualRowMeta;
 use crate::terminal_buffer::TerminalManager;
 use crate::termux_env::TermuxEnv;
@@ -45,6 +46,7 @@ pub struct AppState {
     pub edit_version: u64,
     pub suppress_smart_assist: bool,
     pub visual_map: Vec<VisualRowMeta>,
+    pub find: FindState,
     saved_before_theme: Option<SavedEditorBuffer>,
 }
 
@@ -95,6 +97,7 @@ impl AppState {
             is_dirty: false, auto_save_enabled, is_theme_mode: false, cursor,
             rust_owned_selection: false, undo_stack: UndoStack::default(),
             edit_version: 0, suppress_smart_assist: false, visual_map: Vec::new(),
+            find: FindState::default(),
             saved_before_theme: None,
         }
     }
