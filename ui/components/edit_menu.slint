@@ -71,6 +71,7 @@ export component EditPopover inherits Rectangle {
     callback save-clicked();
     callback save-as-clicked();
     callback toggle-auto-save();
+    callback find-clicked();
     callback undo-clicked();
     callback redo-clicked();
     callback paste-clicked();
@@ -164,6 +165,17 @@ export component EditPopover inherits Rectangle {
             }
 
             Rectangle { height: 1px; vertical-stretch: 0; background: Theme.border-subtle; }
+
+            PopoverRow {
+                label: "Find & Replace";
+                enabled: !root.is-theme-mode;
+                clicked => { root.dismiss(); root.find-clicked(); }
+                Text {
+                    width: 16px; text: "Aa"; color: !root.is-theme-mode ? Theme.accent-cyan : Theme.text-muted;
+                    font-family: Theme.mono-font; font-size: 10px; font-weight: 700;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+            }
 
             PopoverRow {
                 label: "Undo";

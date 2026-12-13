@@ -13,6 +13,7 @@ import { Drawer } from "components/drawer.slint";
 import { TermuxTerminal } from "components/terminal.slint";
 import { FileManager } from "components/file_manager.slint";
 import { EditPopover } from "components/edit_menu.slint";
+import { FindBar } from "components/find_bar.slint";
 
 export {
     Theme, EditorLine, EditorTabItem, SyntaxSpan, BracketGuideItem, FileEntryItem,
@@ -54,6 +55,11 @@ export component MainWindow inherits Window {
     in-out property <string> lsp-hover-text: "";
     in-out property <[LspCompletionItem]> lsp-completions;
     in-out property <[LspDiagnosticItem]> lsp-diagnostics;
+    in-out property <bool> find-open: false;
+    in-out property <string> find-query: "";
+    in-out property <string> find-replace: "";
+    in-out property <bool> find-case-sensitive: false;
+    in-out property <string> find-match-label: "0/0";
 
     // Drawer, FileManager, TermuxTerminal, Popover, and Toast states
     in-out property <bool> drawer-open: false;
@@ -108,6 +114,10 @@ export component MainWindow inherits Window {
     callback format-code();
     callback request-lsp-code-action(int, int, string);
     callback apply-formatted-code(string);
+    callback find-query-changed(string);
+    callback find-replace-changed(string);
+    callback find-prev(); callback find-next(); callback find-toggle-case();
+    callback find-replace-one(); callback find-replace-all(); callback find-close();
 
     // Termux Terminal callbacks
     callback run-code();
@@ -230,6 +240,17 @@ export component MainWindow inherits Window {
             close-panel => { root.lsp-problems-open = false; }
         }
 
+        if !root.is-theme-mode && root.find-open: FindBar {
+            query <=> root.find-query; replace-text <=> root.find-replace;
+            case-sensitive: root.find-case-sensitive; match-label: root.find-match-label;
+            query-changed(q) => { root.find-query-changed(q); }
+            replace-changed(r) => { root.find-replace-changed(r); }
+            find-prev => { root.find-prev(); } find-next => { root.find-next(); }
+            toggle-case => { root.find-toggle-case(); }
+            replace-one => { root.find-replace-one(); } replace-all => { root.find-replace-all(); }
+            close-bar => { root.find-open = false; root.find-close(); }
+        }
+
         editor := CodeEditor {
             visible: !root.terminal-visible && !root.files-visible;
             vertical-stretch: 1;
@@ -283,6 +304,7 @@ export component MainWindow inherits Window {
         save-clicked => { root.save-now-requested(); }
         save-as-clicked => { editor.blur-editor(); root.open-save-as(); }
         toggle-auto-save => { root.toggle-auto-save(); }
+        find-clicked => { root.find-open = true; }
         undo-clicked => { root.undo-requested(); }
         redo-clicked => { root.redo-requested(); }
         paste-clicked => { root.clipboard-action("paste"); }

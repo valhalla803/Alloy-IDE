@@ -1,0 +1,185 @@
+// Compact mobile-friendly Find & Replace bar docked above the code editor.
+
+import { Theme } from "../theme.slint";
+
+component MiniBtn inherits Rectangle {
+    in property <string> label;
+    in property <color> text-color: Theme.text-primary;
+    in property <bool> active: false;
+    in property <length> btn-width: 30px;
+    callback clicked();
+
+    width: root.btn-width;
+    height: 28px;
+    border-radius: 6px;
+    background: root.active ? Theme.accent-blue-soft
+        : (ta.pressed ? Theme.bg-surface : Theme.bg-elevated);
+    border-width: 1px;
+    border-color: root.active ? Theme.accent-blue : Theme.border-subtle;
+
+    Text {
+        text: root.label;
+        color: root.active ? Theme.accent-blue : root.text-color;
+        font-size: 11px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component FindBar inherits Rectangle {
+    in-out property <string> query: "";
+    in-out property <string> replace-text: "";
+    in property <bool> case-sensitive: false;
+    in property <string> match-label: "0/0";
+
+    callback query-changed(string);
+    callback replace-changed(string);
+    callback find-prev();
+    callback find-next();
+    callback toggle-case();
+    callback replace-one();
+    callback replace-all();
+    callback close-bar();
+
+    height: 76px;
+    vertical-stretch: 0;
+    background: Theme.bg-surface;
+
+    Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.border-subtle; }
+
+    VerticalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 6px;
+
+        // Row 1: Find input + counter + case toggle + prev/next + close
+        HorizontalLayout {
+            height: 28px;
+            spacing: 5px;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 28px;
+                border-radius: 6px;
+                background: Theme.bg-base;
+                border-width: 1px;
+                border-color: find-in.has-focus ? Theme.accent-blue : Theme.border-subtle;
+
+                if root.query == "": Text {
+                    x: 8px;
+                    text: "Find...";
+                    color: Theme.text-muted;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+
+                find-in := TextInput {
+                    x: 8px;
+                    width: parent.width - 16px;
+                    height: parent.height;
+                    text <=> root.query;
+                    color: Theme.text-primary;
+                    font-family: Theme.mono-font;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    single-line: true;
+                    edited => { root.query-changed(self.text); }
+                    accepted => { root.find-next(); }
+                }
+            }
+
+            Text {
+                width: 34px;
+                text: root.match-label;
+                color: root.match-label == "0/0" ? Theme.text-muted : Theme.accent-cyan;
+                font-family: Theme.mono-font;
+                font-size: 10px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            MiniBtn {
+                label: "Aa";
+                btn-width: 28px;
+                active: root.case-sensitive;
+                clicked => { root.toggle-case(); }
+            }
+
+            MiniBtn {
+                label: "<";
+                btn-width: 26px;
+                clicked => { root.find-prev(); }
+            }
+
+            MiniBtn {
+                label: ">";
+                btn-width: 26px;
+                clicked => { root.find-next(); }
+            }
+
+            MiniBtn {
+                label: "×";
+                btn-width: 26px;
+                text-color: Theme.text-secondary;
+                clicked => { root.close-bar(); }
+            }
+        }
+
+        // Row 2: Replace input + Replace One + Replace All
+        HorizontalLayout {
+            height: 28px;
+            spacing: 5px;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 28px;
+                border-radius: 6px;
+                background: Theme.bg-base;
+                border-width: 1px;
+                border-color: rep-in.has-focus ? Theme.accent-blue : Theme.border-subtle;
+
+                if root.replace-text == "": Text {
+                    x: 8px;
+                    text: "Replace...";
+                    color: Theme.text-muted;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+
+                rep-in := TextInput {
+                    x: 8px;
+                    width: parent.width - 16px;
+                    height: parent.height;
+                    text <=> root.replace-text;
+                    color: Theme.text-primary;
+                    font-family: Theme.mono-font;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    single-line: true;
+                    edited => { root.replace-changed(self.text); }
+                    accepted => { root.replace-one(); }
+                }
+            }
+
+            MiniBtn {
+                label: "Rep";
+                btn-width: 44px;
+                text-color: Theme.accent-green;
+                clicked => { root.replace-one(); }
+            }
+
+            MiniBtn {
+                label: "All";
+                btn-width: 40px;
+                text-color: Theme.accent-amber;
+                clicked => { root.replace-all(); }
+            }
+        }
+    }
+}
