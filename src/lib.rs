@@ -7,6 +7,7 @@ pub mod editor_cursor;
 pub mod editor_tabs;
 pub mod file_actions;
 pub mod file_browser;
+pub mod find_actions;
 pub mod find_replace;
 pub mod lsp_actions;
 pub mod lsp_client;
@@ -80,6 +81,7 @@ pub fn run_ui(
     wire_terminal_and_theme_callbacks(&window, &state, &suppress_cursor, &cache);
     file_actions::wire_file_manager_callbacks(&window, &state, &suppress_cursor, &cache);
     lsp_actions::wire_lsp_callbacks(&window, &state, &suppress_cursor, &cache);
+    find_actions::wire_find_callbacks(&window, &state, &suppress_cursor, &cache);
 
     // Extract Termux (first boot only) and start Tab 1 in the background.
     terminal::start_setup_and_shell(state.borrow().clone(), window.as_weak());
