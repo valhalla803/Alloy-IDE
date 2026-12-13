@@ -1,0 +1,263 @@
+// Top-bar File, Edit & Preferences popover menu: Save, Save As, Auto Save toggle, Undo/Redo, Clipboard, Font size.
+
+import { Theme } from "../theme.slint";
+import {
+    UndoIcon,
+    RedoIcon,
+    PasteIcon,
+    SelectAllIcon,
+    FilePlusIcon,
+    FolderIcon,
+} from "icons.slint";
+
+component PopoverRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> dot: false;
+    callback clicked();
+
+    height: 42px;
+    vertical-stretch: 0;
+    border-radius: 8px;
+    background: ta.pressed && root.enabled ? Theme.bg-surface : transparent;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        alignment: space-between;
+
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+
+            VerticalLayout { alignment: center; @children }
+
+            Text {
+                text: root.label;
+                color: root.enabled ? Theme.text-primary : Theme.text-muted;
+                font-size: 13px;
+                font-weight: 500;
+                vertical-alignment: center;
+            }
+        }
+
+        if root.dot: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 7px;
+                height: 7px;
+                border-radius: 3.5px;
+                background: Theme.accent-amber;
+            }
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component EditPopover inherits Rectangle {
+    in property <length> top-offset: 56px;
+    in property <bool> can-undo: false;
+    in property <bool> can-redo: false;
+    in property <bool> is-dirty: false;
+    in property <bool> is-theme-mode: false;
+    in property <bool> auto-save-enabled: true;
+
+    callback dismiss();
+    callback save-clicked();
+    callback save-as-clicked();
+    callback toggle-auto-save();
+    callback undo-clicked();
+    callback redo-clicked();
+    callback paste-clicked();
+    callback select-all-clicked();
+
+    background: transparent;
+
+    TouchArea { clicked => { root.dismiss(); } }
+
+    Rectangle {
+        x: max(12px, parent.width - 218px);
+        y: root.top-offset;
+        width: 206px;
+        height: menu-col.preferred-height;
+        border-radius: 12px;
+        background: Theme.bg-elevated;
+        border-width: 1px;
+        border-color: Theme.border-subtle;
+        drop-shadow-blur: 14px;
+        drop-shadow-color: #00000080;
+
+        // Absorb taps on padding/dividers inside the card so they do not dismiss the popover.
+        TouchArea {}
+
+        menu-col := VerticalLayout {
+            padding: 6px;
+            spacing: 0px;
+            alignment: start;
+
+            PopoverRow {
+                label: "Save";
+                enabled: !root.is-theme-mode;
+                dot: root.is-dirty && !root.is-theme-mode;
+                clicked => { root.dismiss(); root.save-clicked(); }
+                FilePlusIcon { icon-color: !root.is-theme-mode ? Theme.accent-green : Theme.text-muted; }
+            }
+
+            PopoverRow {
+                label: "Save As...";
+                enabled: !root.is-theme-mode;
+                clicked => { root.dismiss(); root.save-as-clicked(); }
+                FolderIcon { icon-color: !root.is-theme-mode ? Theme.accent-blue : Theme.text-muted; }
+            }
+
+            // Auto Save ON/OFF toggle switch
+            Rectangle {
+                height: 42px;
+                vertical-stretch: 0;
+                border-radius: 8px;
+                background: as-ta.pressed ? Theme.bg-surface : transparent;
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 10px;
+                    spacing: 8px;
+                    alignment: space-between;
+
+                    Text {
+                        text: "Auto Save";
+                        color: Theme.text-primary;
+                        font-size: 13px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 38px;
+                            height: 22px;
+                            border-radius: 11px;
+                            background: root.auto-save-enabled ? Theme.accent-green : Theme.bg-surface;
+                            border-width: 1px;
+                            border-color: root.auto-save-enabled ? Theme.accent-green : Theme.border-subtle;
+
+                            Rectangle {
+                                x: root.auto-save-enabled ? 18px : 2px;
+                                y: 2px;
+                                width: 16px;
+                                height: 16px;
+                                border-radius: 8px;
+                                background: root.auto-save-enabled ? #131620 : Theme.text-muted;
+                            }
+                        }
+                    }
+                }
+
+                as-ta := TouchArea {
+                    clicked => { root.toggle-auto-save(); }
+                }
+            }
+
+            Rectangle { height: 1px; vertical-stretch: 0; background: Theme.border-subtle; }
+
+            PopoverRow {
+                label: "Undo";
+                enabled: root.can-undo;
+                clicked => { root.dismiss(); root.undo-clicked(); }
+                UndoIcon { icon-color: root.can-undo ? Theme.text-primary : Theme.text-muted; }
+            }
+
+            PopoverRow {
+                label: "Redo";
+                enabled: root.can-redo;
+                clicked => { root.dismiss(); root.redo-clicked(); }
+                RedoIcon { icon-color: root.can-redo ? Theme.text-primary : Theme.text-muted; }
+            }
+
+            PopoverRow {
+                label: "Paste";
+                clicked => { root.dismiss(); root.paste-clicked(); }
+                PasteIcon { icon-color: Theme.text-primary; }
+            }
+
+            PopoverRow {
+                label: "Select All";
+                clicked => { root.dismiss(); root.select-all-clicked(); }
+                SelectAllIcon { icon-color: Theme.text-primary; }
+            }
+
+            Rectangle { height: 1px; vertical-stretch: 0; background: Theme.border-subtle; }
+
+            // Editor font size stepper (10px - 18px)
+            HorizontalLayout {
+                height: 44px;
+                vertical-stretch: 0;
+                padding-left: 10px;
+                padding-right: 6px;
+                spacing: 6px;
+                alignment: space-between;
+
+                Text {
+                    text: "Font";
+                    color: Theme.text-secondary;
+                    font-size: 12px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+
+                HorizontalLayout {
+                    spacing: 4px;
+                    alignment: end;
+
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 34px; height: 32px; border-radius: 7px;
+                            background: fminus-ta.pressed ? Theme.accent-blue-soft : Theme.bg-surface;
+                            border-width: 1px; border-color: Theme.border-subtle;
+                            Text {
+                                text: "A-"; color: Theme.text-primary; font-size: 12px; font-weight: 700;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                            fminus-ta := TouchArea {
+                                clicked => { if (Theme.code-font-size > 10px) { Theme.code-font-size = Theme.code-font-size - 1px; } }
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: 34px;
+                        text: round(Theme.code-font-size / 1px) + "px";
+                        color: Theme.accent-blue;
+                        font-family: Theme.mono-font;
+                        font-size: 11px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 34px; height: 32px; border-radius: 7px;
+                            background: fplus-ta.pressed ? Theme.accent-blue-soft : Theme.bg-surface;
+                            border-width: 1px; border-color: Theme.border-subtle;
+                            Text {
+                                text: "A+"; color: Theme.text-primary; font-size: 12px; font-weight: 700;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                            fplus-ta := TouchArea {
+                                clicked => { if (Theme.code-font-size < 18px) { Theme.code-font-size = Theme.code-font-size + 1px; } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,306 @@
+// Soft-scrolling 2D code editor with 1:1 exact no-wrap alignment, sticky gutter, and live caret tracking.
+
+import { Theme, EditorLine } from "../theme.slint";
+
+export component CodeEditor inherits Rectangle {
+    in-out property <string> code;
+    in property <[EditorLine]> editor-lines;
+    in property <int> line-count: 1;
+    in property <int> visual-line-count: 1;
+    in property <int> active-line: 1;
+    in property <int> caret-line: 0;
+    in property <int> caret-col: 0;
+    in property <bool> has-selection: false;
+
+    callback code-edited(string);
+    callback cursor-moved(float, float, float, float, bool);
+
+    // Font metric probes matching TextInput 1:1 for exact line-step and char-width alignment.
+    property <length> char-width: probe-1.preferred-width > 0px ? (probe-1.preferred-width / 10) : 7.8px;
+    property <length> raw-line-step: probe-2.preferred-height - probe-1.preferred-height;
+    property <length> line-height: root.raw-line-step > 4px ? root.raw-line-step : 20px;
+
+    // Compact dynamic gutter: 36px for <100 lines, scales cleanly up to 10,000+ lines.
+    property <length> gutter-width: root.line-count >= 10000
+        ? 60px
+        : (root.line-count >= 1000 ? 52px : (root.line-count >= 100 ? 44px : 36px));
+    property <length> gutter-font-size: max(10px, Theme.code-font-size - 2px);
+
+    property <length> code-pad-x: 8px;
+    property <length> code-pad-right: 16px;
+    property <length> code-pad-top: 8px;
+    property <length> bottom-overscroll: max(160px, self.height * 0.4);
+
+    // Exact visible code viewport width and full unwrapped horizontal document width.
+    property <length> visible-code-width: max(80px, self.width - root.gutter-width - root.code-pad-x - root.code-pad-right);
+    property <length> code-content-width: max(root.visible-code-width, code-input.preferred-width + 48px);
+
+    // Deduplicate edited + changed-code notifications so Rust never processes the same edit twice.
+    property <string> last-emitted-code: "";
+
+    function emit-code-edit(next: string) {
+        if (next == root.last-emitted-code) {
+            return;
+        }
+        root.last-emitted-code = next;
+        root.reset-caret-blink();
+        root.code-edited(next);
+        root.ensure-caret-visible();
+    }
+
+    // Catch Android IME edits that mutate text without firing TextInput.edited (e.g. Select All + Backspace).
+    changed code => {
+        root.emit-code-edit(root.code);
+    }
+
+    // Caret blink state & live pixel coordinates from TextInput cursor-position-changed.
+    property <bool> caret-blink-on: true;
+    property <length> caret-px-x: 0px;
+    property <length> caret-px-y: 0px;
+
+    background: Theme.bg-base;
+    clip: true;
+
+    public function apply-selection-offsets(anchor: int, focus: int) {
+        code-input.set-selection-offsets(anchor, focus);
+        root.reset-caret-blink();
+        root.ensure-caret-visible();
+    }
+
+    public function focus-editor() {
+        code-input.focus();
+        root.reset-caret-blink();
+    }
+
+    public function blur-editor() {
+        code-input.clear-focus();
+    }
+
+    public function do-copy() { code-input.copy(); }
+    public function do-cut() { code-input.cut(); }
+    public function do-paste() { code-input.paste(); }
+    public function do-select-all() { code-input.select-all(); }
+
+    public function do-clear-selection() {
+        code-input.clear-selection();
+        root.reset-caret-blink();
+    }
+
+    function reset-caret-blink() {
+        root.caret-blink-on = true;
+        blink-timer.restart();
+    }
+
+    // Vertical + horizontal comfort-zone auto-scroll driven by live TextInput pixel coordinates.
+    function ensure-caret-visible() {
+        if (flick.height <= 0px || flick.width <= 0px) {
+            return;
+        }
+        if (root.code-pad-top + root.caret-px-y + flick.content-y < root.line-height) {
+            flick.content-y = clamp(
+                -(root.code-pad-top + root.caret-px-y - root.line-height),
+                -max(0px, flick.content-height - flick.height),
+                0px
+            );
+        } else if (root.code-pad-top + root.caret-px-y + (2 * root.line-height) + flick.content-y > flick.height) {
+            flick.content-y = clamp(
+                flick.height - (root.code-pad-top + root.caret-px-y + (2 * root.line-height)),
+                -max(0px, flick.content-height - flick.height),
+                0px
+            );
+        }
+
+        if (root.caret-px-x + flick.content-x < 16px) {
+            flick.content-x = clamp(
+                -(root.caret-px-x - 16px),
+                -max(0px, flick.content-width - flick.width),
+                0px
+            );
+        } else if (root.caret-px-x + flick.content-x > root.visible-code-width - 24px) {
+            flick.content-x = clamp(
+                (root.visible-code-width - 24px) - root.caret-px-x,
+                -max(0px, flick.content-width - flick.width),
+                0px
+            );
+        }
+    }
+
+    blink-timer := Timer {
+        interval: 530ms;
+        running: code-input.has-focus && !root.has-selection;
+        triggered => { root.caret-blink-on = !root.caret-blink-on; }
+    }
+
+    // Hidden TextInput metric probes matching code-input 1:1.
+    probe-1 := TextInput {
+        visible: false;
+        read-only: true;
+        enabled: false;
+        single-line: false;
+        wrap: no-wrap;
+        text: "MMMMMMMMMM";
+        font-family: Theme.code-font;
+        font-size: Theme.code-font-size;
+        line-height-factor: Theme.code-line-height-factor;
+    }
+
+    probe-2 := TextInput {
+        visible: false;
+        read-only: true;
+        enabled: false;
+        single-line: false;
+        wrap: no-wrap;
+        text: "M\nM";
+        font-family: Theme.code-font;
+        font-size: Theme.code-font-size;
+        line-height-factor: Theme.code-line-height-factor;
+    }
+
+    // Unified 2D Flickable with 1:1 no-wrap alignment and sticky left gutter.
+    flick := Flickable {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        content-width: max(self.width, root.gutter-width + root.code-pad-x + root.code-content-width + root.code-pad-right);
+        content-height: max(
+            self.height,
+            root.code-pad-top + max(code-input.preferred-height, root.visual-line-count * root.line-height) + root.bottom-overscroll
+        );
+        interactive: true;
+
+        // Logical rows: active-line highlight + syntax-highlighted spans.
+        for row[idx] in root.editor-lines: Rectangle {
+            x: 0px;
+            y: root.code-pad-top + (idx * root.line-height);
+            width: flick.content-width;
+            height: root.line-height;
+            background: row.diag-severity == 1 ? #f7768e15
+                : (row.diag-severity == 2 ? #e0af6812
+                : (row.line-number == root.active-line ? Theme.active-line-bg : transparent));
+
+            if row.diag-severity == 1 || row.diag-severity == 2: Rectangle {
+                x: root.gutter-width;
+                y: 2px;
+                width: 2.5px;
+                height: max(0px, parent.height - 4px);
+                border-radius: 1px;
+                background: row.diag-severity == 1 ? Theme.accent-red : Theme.accent-amber;
+            }
+
+            for g in row.guides: Rectangle {
+                x: root.gutter-width + root.code-pad-x + (g.col * root.char-width) + 3px;
+                y: 0px;
+                width: 1px;
+                height: parent.height;
+                background: Theme.bracket-guide-color(g.color-id);
+            }
+
+            if root.code != "": HorizontalLayout {
+                x: root.gutter-width + root.code-pad-x;
+                y: 0px;
+                height: parent.height;
+                spacing: 0px;
+                alignment: start;
+
+                for span in row.spans: Text {
+                    text: span.text;
+                    color: Theme.token-color(span.kind);
+                    font-family: Theme.code-font;
+                    font-size: Theme.code-font-size;
+                    line-height-factor: Theme.code-line-height-factor;
+                    vertical-alignment: top;
+                }
+            }
+        }
+
+        // High-contrast blinking caret at exact live TextInput pixel coordinates.
+        Rectangle {
+            visible: code-input.has-focus && !root.has-selection && root.caret-blink-on;
+            x: root.gutter-width + root.code-pad-x + root.caret-px-x;
+            y: root.code-pad-top + root.caret-px-y + 1px;
+            width: 2px;
+            height: max(15px, root.line-height - 3px);
+            border-radius: 1px;
+            background: Theme.caret-color;
+        }
+
+        // Transparent unwrapped TextInput capturing Android IME, tap placement, native selection, and clipboard.
+        code-input := TextInput {
+            x: root.gutter-width + root.code-pad-x;
+            y: root.code-pad-top;
+            width: root.code-content-width;
+            height: max(flick.content-height - root.code-pad-top, 200px);
+            text <=> root.code;
+            color: transparent;
+            selection-foreground-color: transparent;
+            selection-background-color: root.has-selection ? Theme.selection-bg : transparent;
+            text-cursor-width: 0px;
+            font-family: Theme.code-font;
+            font-size: Theme.code-font-size;
+            line-height-factor: Theme.code-line-height-factor;
+            single-line: false;
+            wrap: no-wrap;
+            vertical-alignment: top;
+            input-method-hints: {
+                capitalization: CapitalizationMode.none,
+                auto-correct: false,
+                auto-complete: false,
+            };
+
+            edited => {
+                root.emit-code-edit(self.text);
+            }
+
+            cursor-position-changed(pos) => {
+                root.caret-px-x = pos.x;
+                root.caret-px-y = pos.y;
+                root.reset-caret-blink();
+                root.cursor-moved(
+                    pos.x / 1px,
+                    pos.y / 1px,
+                    root.char-width / 1px,
+                    root.line-height / 1px,
+                    self.has-selection
+                );
+                root.ensure-caret-visible();
+            }
+        }
+
+        // Sticky left line-number gutter pinned at -flick.content-x over scrolling code.
+        Rectangle {
+            x: -flick.content-x;
+            y: 0px;
+            width: root.gutter-width;
+            height: flick.content-height;
+            background: Theme.bg-gutter;
+
+            // Absorb gutter touches so tapping line numbers does not reposition the caret in code-input.
+            TouchArea {}
+
+            for row[idx] in root.editor-lines: Text {
+                x: 0px;
+                y: root.code-pad-top + (idx * root.line-height);
+                width: root.gutter-width - 6px;
+                height: root.line-height;
+                text: row.line-number;
+                color: row.diag-severity == 1 ? Theme.accent-red
+                    : (row.diag-severity == 2 ? Theme.accent-amber
+                    : (row.line-number == root.active-line ? Theme.text-active-line-num : Theme.text-muted));
+                font-family: Theme.code-font;
+                font-size: root.gutter-font-size;
+                font-weight: (row.diag-severity > 0 || row.line-number == root.active-line) ? 700 : 400;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+
+            Rectangle {
+                x: parent.width - 1px;
+                y: 0px;
+                width: 1px;
+                height: parent.height;
+                background: Theme.border-subtle;
+            }
+        }
+    }
+}

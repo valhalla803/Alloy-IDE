@@ -1,0 +1,221 @@
+// Pure-Slint vector Path icons using `icon-color` (never `color`).
+
+export component MenuIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 20px; height: 20px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 3 6 H 21 M 3 12 H 21 M 3 18 H 21";
+}
+
+export component TerminalIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 20px; height: 20px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 4 17 L 10 11 L 4 5 M 12 19 H 20";
+}
+
+export component PlayIcon inherits Path {
+    in property <brush> icon-color: #131620;
+    width: 16px; height: 16px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    fill: root.icon-color; stroke: transparent;
+    commands: "M 6 4 L 20 12 L 6 20 Z";
+}
+
+export component BackIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 20px; height: 20px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 19 12 H 5 M 12 19 L 5 12 L 12 5";
+}
+
+export component StopIcon inherits Path {
+    in property <brush> icon-color: #f7768e;
+    width: 18px; height: 18px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    fill: root.icon-color; stroke: transparent;
+    commands: "M 6 6 H 18 V 18 H 6 Z";
+}
+
+export component TrashIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 18px; height: 18px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 3 6 H 21 M 8 6 V 4 H 16 V 6 M 6 6 L 7 20 H 17 L 18 6 M 10 11 V 16 M 14 11 V 16";
+}
+
+export component FilePlusIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 18px; height: 18px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 14 2 H 6 V 22 H 18 V 8 Z M 14 2 V 8 H 18 M 12 12 V 18 M 9 15 H 15";
+}
+
+export component FileIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 18px; height: 18px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 14 2 H 6 V 22 H 18 V 8 Z M 14 2 V 8 H 18";
+}
+
+export component SettingsIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 18px; height: 18px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 12 8 A 4 4 0 1 0 12 16 A 4 4 0 1 0 12 8 Z M 12 2 V 5 M 12 19 V 22 M 2 12 H 5 M 19 12 H 22 M 4.9 4.9 L 7.1 7.1 M 16.9 16.9 L 19.1 19.1 M 19.1 4.9 L 16.9 7.1 M 7.1 16.9 L 4.9 19.1";
+}
+
+export component FolderIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 18px; height: 18px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 3 6 H 9 L 11 8 H 21 V 19 H 3 Z";
+}
+
+export component PackageIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 18px; height: 18px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 12 2 L 21 7 V 17 L 12 22 L 3 17 V 7 Z M 3 7 L 12 12 L 21 7 M 12 12 V 22";
+}
+
+export component SendIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 18px; height: 18px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 22 2 L 11 13 M 22 2 L 15 22 L 11 13 L 2 9 Z";
+}
+
+export component UndoIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 19px; height: 19px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 9 14 L 4 9 L 9 4 M 4 9 H 14.5 C 18 9 20 11.2 20 14.5 C 20 17.8 18 20 14.5 20 H 11";
+}
+
+export component RedoIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 19px; height: 19px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 15 14 L 20 9 L 15 4 M 20 9 H 9.5 C 6 9 4 11.2 4 14.5 C 4 17.8 6 20 9.5 20 H 13";
+}
+
+export component MoreIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 19px; height: 19px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    fill: root.icon-color; stroke: transparent;
+    commands: "M 12 5 A 1.8 1.8 0 1 0 12 8.6 A 1.8 1.8 0 1 0 12 5 Z M 12 10.2 A 1.8 1.8 0 1 0 12 13.8 A 1.8 1.8 0 1 0 12 10.2 Z M 12 15.4 A 1.8 1.8 0 1 0 12 19 A 1.8 1.8 0 1 0 12 15.4 Z";
+}
+
+export component CopyIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 17px; height: 17px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 9 9 H 20 V 20 H 9 Z M 5 15 H 4 V 4 H 15 V 5";
+}
+
+export component CutIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 17px; height: 17px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 6 6 A 2.5 2.5 0 1 0 6 11 A 2.5 2.5 0 1 0 6 6 Z M 6 13 A 2.5 2.5 0 1 0 6 18 A 2.5 2.5 0 1 0 6 13 Z M 8.2 9.5 L 20 19 M 8.2 14.5 L 20 5";
+}
+
+export component PasteIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 17px; height: 17px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 9 4 H 15 V 7 H 9 Z M 7 5 H 5 V 20 H 19 V 5 H 17";
+}
+
+export component SelectAllIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 17px; height: 17px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 4 8 V 4 H 8 M 16 4 H 20 V 8 M 20 16 V 20 H 16 M 8 20 H 4 V 16 M 8 9 H 16 M 8 15 H 16";
+}
+
+export component CloseIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 17px; height: 17px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2.2px; fill: transparent;
+    commands: "M 6 6 L 18 18 M 18 6 L 6 18";
+}
+
+export component CheckIcon inherits Path {
+    in property <brush> icon-color: #131620;
+    width: 16px; height: 16px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2.4px; fill: transparent;
+    commands: "M 4 12.5 L 9.5 18 L 20 6";
+}
+
+export component ArrowLeftIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 16px; height: 16px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2.2px; fill: transparent;
+    commands: "M 15 5 L 8 12 L 15 19";
+}
+
+export component ArrowRightIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 16px; height: 16px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2.2px; fill: transparent;
+    commands: "M 9 5 L 16 12 L 9 19";
+}
+
+export component ArrowUpIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 16px; height: 16px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2.2px; fill: transparent;
+    commands: "M 5 15 L 12 8 L 19 15";
+}
+
+export component ArrowDownIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 16px; height: 16px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2.2px; fill: transparent;
+    commands: "M 5 9 L 12 16 L 19 9";
+}
+
+export component RefreshIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 16px; height: 16px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 20 11 A 8 8 0 1 0 18.2 17.5 M 20 4 V 11 H 13";
+}
+
+export component EditIcon inherits Path {
+    in property <brush> icon-color: #e4e8f5;
+    width: 16px; height: 16px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+    stroke: root.icon-color; stroke-width: 2px; fill: transparent;
+    commands: "M 15.5 4.5 L 19.5 8.5 L 8 20 H 4 V 16 Z M 13 7 L 17 11";
+}
+
+export component BackArrowIcon inherits BackIcon {}
+
+export component ConsoleIcon inherits TerminalIcon {}

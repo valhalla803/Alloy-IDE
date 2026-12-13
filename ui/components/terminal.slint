@@ -1,0 +1,377 @@
+// Full-screen multi-tab Termux Terminal with colorized output, native scrolling, Select/Copy, and per-tab busy lock.
+
+import { Theme, TerminalTabItem, TerminalLineItem } from "../theme.slint";
+import { BackIcon, TrashIcon } from "icons.slint";
+import { TerminalTabBar, TerminalQuickBar, TerminalRunningBar } from "terminal_bar.slint";
+
+export component TermuxTerminal inherits Rectangle {
+    in property <length> top-inset: 0px;
+    in property <length> bottom-inset: 0px;
+    in property <string> output: "";
+    in property <[TerminalLineItem]> output-lines;
+    in property <bool> termux-ready: false;
+    in property <string> status-label: "SETUP";
+    in property <bool> is-busy: false;
+    in property <[TerminalTabItem]> tabs;
+
+    callback back-clicked();
+    callback send-command(string);
+    callback ctrl-c-clicked();
+    callback restart-clicked();
+    callback clear-clicked();
+    callback new-tab-clicked();
+    callback select-tab-clicked(int);
+    callback close-tab-clicked(int);
+    callback notify(string);
+
+    property <bool> auto-follow: true;
+    property <bool> select-mode: false;
+    background: Theme.bg-terminal;
+
+    function scroll-to-bottom() {
+        if (out-flick.height <= 0px || out-flick.content-height <= out-flick.height) {
+            out-flick.content-y = 0px;
+            return;
+        }
+        out-flick.content-y = -(out-flick.content-height - out-flick.height);
+    }
+
+    scroll-timer := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.auto-follow) { root.scroll-to-bottom(); }
+        }
+    }
+
+    changed output => {
+        if (root.auto-follow) {
+            scroll-timer.running = true;
+            scroll-timer.restart();
+        }
+    }
+
+    changed visible => {
+        if (root.visible) {
+            if (root.auto-follow) {
+                scroll-timer.running = true;
+                scroll-timer.restart();
+            }
+        } else {
+            submit-timer.running = false;
+            root.select-mode = false;
+            cmd-input.clear-focus();
+            sel-input.clear-focus();
+        }
+    }
+
+    changed is-busy => {
+        if (root.is-busy) {
+            submit-timer.running = false;
+            cmd-input.clear-focus();
+        }
+    }
+
+    function submit-cmd() {
+        if (root.is-busy) { return; }
+        cmd-input.clear-focus();
+        submit-timer.running = true;
+        submit-timer.restart();
+    }
+
+    submit-timer := Timer {
+        interval: 28ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.is-busy || cmd-input.text == "") { return; }
+            root.select-mode = false;
+            root.auto-follow = true;
+            root.send-command(cmd-input.text);
+            cmd-input.text = "";
+        }
+    }
+
+    function copy-output() {
+        if (root.select-mode && sel-input.has-selection) {
+            sel-input.copy();
+            root.notify("Copied selection");
+        } else {
+            copy-helper.select-all();
+            copy-helper.copy();
+            copy-helper.clear-selection();
+            root.notify("Copied all output");
+        }
+    }
+
+    // Hidden TextInput strictly for instant Copy All while Scroll mode uses colorized Text rows.
+    copy-helper := TextInput {
+        visible: false;
+        width: 0px;
+        height: 0px;
+        read-only: true;
+        single-line: false;
+        text: root.output;
+    }
+
+    // Absorb background taps so touches never leak into views behind Terminal.
+    TouchArea {}
+
+    VerticalLayout {
+        width: parent.width; height: parent.height; spacing: 0px;
+
+        Rectangle { height: root.top-inset; vertical-stretch: 0; background: Theme.bg-surface; }
+
+        // Top Terminal header bar
+        Rectangle {
+            height: 52px; vertical-stretch: 0; background: Theme.bg-surface;
+            Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.border-subtle; }
+
+            HorizontalLayout {
+                padding-left: 4px; padding-right: 8px; spacing: 6px; alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 6px; alignment: start;
+
+                    Rectangle {
+                        width: 48px; height: 48px; border-radius: 10px;
+                        background: back-ta.pressed ? Theme.bg-elevated : transparent;
+                        BackIcon {
+                            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                            icon-color: Theme.text-primary;
+                        }
+                        back-ta := TouchArea {
+                            clicked => { cmd-input.clear-focus(); sel-input.clear-focus(); root.back-clicked(); }
+                        }
+                    }
+
+                    Text {
+                        text: "Termux"; color: Theme.accent-cyan;
+                        font-size: 15px; font-weight: 700; vertical-alignment: center;
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 22px; width: max(status-txt.preferred-width + 24px, 72px); border-radius: 11px;
+                            background: root.is-busy ? Theme.accent-blue-soft
+                                : (root.termux-ready ? Theme.accent-green-soft : Theme.bg-elevated);
+                            border-width: 1px;
+                            border-color: root.is-busy ? Theme.accent-amber
+                                : (root.termux-ready ? Theme.accent-green : Theme.accent-amber);
+
+                            status-txt := Text {
+                                text: root.is-busy ? "RUNNING" : root.status-label;
+                                color: root.is-busy ? Theme.accent-amber
+                                    : (root.termux-ready ? Theme.accent-green : Theme.accent-amber);
+                                font-family: Theme.mono-font; font-size: 10px; font-weight: 700;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 4px; alignment: end;
+
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 32px; width: restart-lbl.preferred-width + 18px; border-radius: 8px;
+                            background: restart-ta.pressed ? Theme.bg-elevated : transparent;
+                            border-width: 1px; border-color: Theme.border-subtle;
+
+                            restart-lbl := Text {
+                                text: "Restart"; color: Theme.text-secondary;
+                                font-size: 12px; font-weight: 600;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                            restart-ta := TouchArea { clicked => { root.select-mode = false; root.auto-follow = true; root.restart-clicked(); } }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 44px; height: 48px; border-radius: 10px;
+                        background: clear-ta.pressed ? Theme.bg-elevated : transparent;
+                        TrashIcon {
+                            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                            icon-color: Theme.text-muted;
+                        }
+                        clear-ta := TouchArea { clicked => { root.select-mode = false; root.auto-follow = true; root.clear-clicked(); } }
+                    }
+                }
+            }
+        }
+
+        // Multi-tab bar
+        TerminalTabBar {
+            tabs: root.tabs;
+            new-tab => { root.select-mode = false; root.auto-follow = true; root.new-tab-clicked(); }
+            select-tab(id) => { root.select-mode = false; root.auto-follow = true; root.select-tab-clicked(id); }
+            close-tab(id) => { root.close-tab-clicked(id); }
+        }
+
+        // Colorized scrollable output in Scroll mode, read-only TextInput in Select mode.
+        Rectangle {
+            vertical-stretch: 1; background: Theme.bg-terminal; clip: true;
+
+            out-flick := Flickable {
+                x: 0px; y: 0px;
+                width: parent.width; height: parent.height;
+                interactive: !root.select-mode;
+                content-width: self.width;
+                content-height: max(self.height, out-box.preferred-height + 80px);
+
+                flicked => {
+                    if (self.content-height > self.height) {
+                        root.auto-follow = (-self.content-y + self.height) >= (self.content-height - 48px);
+                    }
+                }
+
+                out-box := VerticalLayout {
+                    visible: !root.select-mode;
+                    x: 0px; y: 0px;
+                    width: out-flick.width;
+                    padding: 14px;
+                    spacing: 2px;
+                    alignment: start;
+
+                    if root.output-lines.length == 0: Text {
+                        width: out-flick.width - 28px;
+                        height: self.preferred-height;
+                        text: "Initializing embedded Termux environment...";
+                        color: Theme.accent-purple;
+                        font-family: Theme.mono-font;
+                        font-size: 12.5px;
+                        wrap: word-wrap;
+                    }
+
+                    for line in root.output-lines: Text {
+                        width: out-flick.width - 28px;
+                        height: self.preferred-height;
+                        text: line.text == "" ? " " : line.text;
+                        color: Theme.term-line-color(line.kind);
+                        font-family: Theme.mono-font;
+                        font-size: 12.5px;
+                        font-weight: line.kind == 1 ? 700 : 400;
+                        wrap: word-wrap;
+                    }
+                }
+
+                sel-input := TextInput {
+                    visible: root.select-mode;
+                    enabled: root.visible && root.select-mode;
+                    x: 14px; y: 14px;
+                    width: out-flick.width - 28px;
+                    height: max(out-flick.height - 28px, out-box.preferred-height + 24px);
+                    read-only: true;
+                    single-line: false;
+                    wrap: word-wrap;
+                    text: root.output;
+                    color: Theme.text-primary;
+                    selection-background-color: Theme.selection-bg;
+                    font-family: Theme.mono-font;
+                    font-size: 12.5px;
+                    vertical-alignment: top;
+                }
+            }
+        }
+
+        // Quick action & command chips bar (command chips locked while tab is busy)
+        TerminalQuickBar {
+            select-mode: root.select-mode;
+            is-busy: root.is-busy;
+            ctrl-c => { root.ctrl-c-clicked(); }
+            toggle-select => {
+                root.select-mode = !root.select-mode;
+                if (!root.select-mode) { sel-input.clear-selection(); sel-input.clear-focus(); }
+                root.notify(root.select-mode ? "Select mode: drag to highlight" : "Scroll mode");
+            }
+            copy-clicked => { root.copy-output(); }
+            select-all-clicked => {
+                root.select-mode = true;
+                sel-input.select-all();
+                root.notify("Selected all");
+            }
+            paste-clicked => { if (!root.is-busy) { root.select-mode = false; cmd-input.focus(); cmd-input.paste(); } }
+            jump-bottom => { root.select-mode = false; root.auto-follow = true; root.scroll-to-bottom(); }
+            clear-clicked => { cmd-input.clear-focus(); root.select-mode = false; root.auto-follow = true; root.clear-clicked(); }
+            run-chip(cmd) => { if (!root.is-busy) { cmd-input.clear-focus(); root.select-mode = false; root.auto-follow = true; root.send-command(cmd); } }
+        }
+
+        TerminalRunningBar { is-busy: root.is-busy; stop-clicked => { root.ctrl-c-clicked(); } }
+
+        // Command input bar: automatically hidden while a command is running in this tab.
+        Rectangle {
+            visible: !root.is-busy;
+            height: root.is-busy ? 0px : 54px;
+            vertical-stretch: 0;
+            background: Theme.bg-surface;
+            clip: true;
+
+            Rectangle { y: 0px; width: parent.width; height: 1px; background: Theme.border-subtle; }
+
+            HorizontalLayout {
+                padding-left: 10px; padding-right: 10px; padding-top: 7px; padding-bottom: 7px;
+                spacing: 8px; alignment: stretch;
+
+                Rectangle {
+                    horizontal-stretch: 1; min-width: 0px; height: 40px; border-radius: 9px;
+                    background: Theme.bg-terminal; border-width: 1px;
+                    border-color: cmd-input.has-focus ? Theme.accent-cyan : Theme.border-subtle;
+
+                    HorizontalLayout {
+                        padding-left: 10px; padding-right: 10px; spacing: 6px;
+
+                        Text {
+                            text: "$"; color: Theme.accent-green;
+                            font-family: Theme.mono-font; font-size: 14px; font-weight: 700;
+                            vertical-alignment: center;
+                        }
+
+                        Rectangle {
+                            horizontal-stretch: 1; min-width: 0px; clip: true;
+
+                            Text {
+                                visible: cmd-input.text == "" && !cmd-input.has-focus;
+                                width: parent.width; height: parent.height;
+                                text: "Type command (e.g. python3 main.py)";
+                                color: Theme.text-muted; font-family: Theme.mono-font; font-size: 12.5px;
+                                vertical-alignment: center; overflow: elide;
+                            }
+
+                            cmd-input := TextInput {
+                                width: parent.width; height: parent.height;
+                                enabled: root.visible && !root.is-busy;
+                                color: Theme.text-primary;
+                                selection-background-color: self.has-selection ? Theme.selection-bg : transparent;
+                                font-family: Theme.mono-font; font-size: 13px;
+                                single-line: true; vertical-alignment: center;
+                                input-method-hints: {
+                                    capitalization: CapitalizationMode.none,
+                                    auto-correct: false,
+                                    auto-complete: false,
+                                };
+                                accepted => { root.submit-cmd(); }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 66px; height: 40px; border-radius: 9px;
+                    background: send-ta.pressed ? Theme.accent-green.darker(0.18) : Theme.accent-green;
+
+                    Text {
+                        text: "Run"; color: Theme.bg-base; font-size: 13px; font-weight: 700;
+                        horizontal-alignment: center; vertical-alignment: center;
+                    }
+                    send-ta := TouchArea { clicked => { root.submit-cmd(); } }
+                }
+            }
+        }
+
+        Rectangle { height: root.bottom-inset; vertical-stretch: 0; background: Theme.bg-surface; }
+    }
+}

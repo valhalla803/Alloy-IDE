@@ -1,0 +1,373 @@
+// Alloy IDE MainWindow uniting TopBar, EditorTabBar, LspStatusStrip, CodeEditor, LspCompletionBar, EditorBar, Drawer, FileManager, TermuxTerminal, and Toast.
+
+import {
+    Theme, EditorLine, EditorTabItem, SyntaxSpan, BracketGuideItem, FileEntryItem,
+    TerminalTabItem, TerminalLineItem, LspCompletionItem, LspDiagnosticItem
+} from "theme.slint";
+import { EditorTabBar } from "components/editor_tabs.slint";
+import { LspStatusStrip, LspHoverCard, LspProblemsPanel, LspCompletionBar } from "components/lsp_bar.slint";
+import { TopBar } from "components/top_bar.slint";
+import { CodeEditor } from "components/editor.slint";
+import { EditorBar } from "components/editor_bar.slint";
+import { Drawer } from "components/drawer.slint";
+import { TermuxTerminal } from "components/terminal.slint";
+import { FileManager } from "components/file_manager.slint";
+import { EditPopover } from "components/edit_menu.slint";
+
+export {
+    Theme, EditorLine, EditorTabItem, SyntaxSpan, BracketGuideItem, FileEntryItem,
+    TerminalTabItem, TerminalLineItem, LspCompletionItem, LspDiagnosticItem
+}
+
+export component MainWindow inherits Window {
+    title: "Alloy IDE";
+    background: Theme.bg-base;
+
+    // Editor state properties synced with Rust AppState
+    in-out property <string> code;
+    in-out property <string> file-name: "main.py";
+    in-out property <string> lang-badge: "PY";
+    in-out property <bool> is-dirty: false;
+    in-out property <bool> auto-save-enabled: true;
+    in-out property <bool> is-theme-mode: false;
+    in-out property <bool> can-undo: false;
+    in-out property <bool> can-redo: false;
+
+    in-out property <[EditorLine]> editor-lines;
+    in-out property <[EditorTabItem]> editor-tabs;
+    in-out property <int> line-count: 1;
+    in-out property <int> visual-line-count: 1;
+    in-out property <int> active-line: 1;
+    in-out property <int> caret-line: 0;
+    in-out property <int> caret-col: 0;
+    in-out property <bool> has-selection: false;
+    in-out property <bool> select-mode: false;
+
+    // LSP state properties
+    in-out property <string> lsp-status: "OFF";
+    in-out property <bool> lsp-ready: false;
+    in-out property <bool> lsp-missing: false;
+    in-out property <string> lsp-install-label: "";
+    in-out property <int> lsp-error-count: 0;
+    in-out property <int> lsp-warning-count: 0;
+    in-out property <bool> lsp-problems-open: false;
+    in-out property <string> lsp-hover-text: "";
+    in-out property <[LspCompletionItem]> lsp-completions;
+    in-out property <[LspDiagnosticItem]> lsp-diagnostics;
+
+    // Drawer, FileManager, TermuxTerminal, Popover, and Toast states
+    in-out property <bool> drawer-open: false;
+    in-out property <bool> files-visible: false;
+    in-out property <string> file-browser-path: "";
+    in-out property <string> active-file-path-str: "";
+    in-out property <bool> has-storage-permission: false;
+    in-out property <string> file-manager-input-mode: "";
+    in-out property <string> file-manager-initial-name: "";
+    in-out property <[FileEntryItem]> file-entries;
+
+    in-out property <bool> terminal-visible: false;
+    in-out property <string> terminal-output: "";
+    in-out property <[TerminalLineItem]> terminal-lines;
+    in-out property <bool> termux-ready: false;
+    in-out property <string> termux-status: "SETUP";
+    in-out property <bool> terminal-busy: false;
+    in-out property <[TerminalTabItem]> terminal-tabs;
+    property <bool> edit-menu-open: false;
+    property <string> toast-message: "";
+    property <bool> toast-visible: false;
+
+    // Editor & App callbacks
+    callback code-edited(string);
+    callback cursor-moved(float, float, float, float, bool);
+    callback auto-save-requested();
+    callback save-now-requested();
+    callback open-save-as();
+    callback toggle-auto-save();
+    callback file-manager-save-as(string);
+    callback insert-symbol(string);
+    callback arrow-move(string);
+    callback toggle-select-mode();
+    callback undo-requested();
+    callback redo-requested();
+    callback select-all-requested();
+    callback clear-selection-requested();
+    callback clipboard-action(string);
+    callback select-editor-tab(int);
+    callback close-editor-tab(int);
+    callback new-editor-tab();
+
+    // LSP callbacks
+    callback apply-lsp-completion(string);
+    callback dismiss-lsp-completions();
+    callback trigger-lsp-completion();
+    callback jump-to-diagnostic(int, int);
+    callback restart-lsp();
+    callback install-lsp-server();
+    callback request-lsp-hover();
+    callback dismiss-lsp-hover();
+    callback format-code();
+    callback request-lsp-code-action(int, int, string);
+    callback apply-formatted-code(string);
+
+    // Termux Terminal callbacks
+    callback run-code();
+    callback send-terminal-command(string);
+    callback send-terminal-ctrl-c();
+    callback restart-terminal();
+    callback clear-terminal();
+    callback new-terminal-tab();
+    callback select-terminal-tab(int);
+    callback close-terminal-tab(int);
+
+    // File Manager callbacks
+    callback open-file-manager(bool);
+    callback request-storage-permission();
+    callback refresh-file-manager();
+    callback file-manager-go-up();
+    callback file-manager-jump(string);
+    callback file-manager-open(string, bool);
+    callback file-manager-create-file(string);
+    callback file-manager-create-folder(string);
+    callback file-manager-rename(string, string);
+    callback file-manager-delete(string);
+
+    // Theme editor callbacks
+    callback open-theme-editor();
+    callback cancel-theme-edit();
+    callback save-theme-edit();
+
+    // Public functions invoked from Rust
+    public function apply-selection-offsets(anchor: int, focus: int) { editor.apply-selection-offsets(anchor, focus); }
+    public function focus-editor() { editor.focus-editor(); }
+    public function schedule-auto-save() { if (root.auto-save-enabled) { auto-save-timer.running = true; auto-save-timer.restart(); } }
+    public function trigger-copy() { editor.do-copy(); }
+    public function trigger-cut() { editor.do-cut(); }
+    public function trigger-paste() { editor.do-paste(); }
+    public function trigger-select-all() { editor.do-select-all(); }
+    public function trigger-clear-selection() { editor.do-clear-selection(); }
+
+    public function show-toast(msg: string) {
+        root.toast-message = msg;
+        root.toast-visible = true;
+        toast-timer.running = true;
+        toast-timer.restart();
+    }
+
+    auto-save-timer := Timer {
+        interval: 1500ms;
+        running: false;
+        triggered => { self.running = false; root.auto-save-requested(); }
+    }
+
+    toast-timer := Timer {
+        interval: 1400ms;
+        running: false;
+        triggered => { self.running = false; root.toast-visible = false; }
+    }
+
+    // Primary IDE layout
+    VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        spacing: 0px;
+
+        Rectangle { height: root.safe-area-insets.top; vertical-stretch: 0; background: Theme.bg-surface; }
+
+        TopBar {
+            vertical-stretch: 0;
+            file-name: root.file-name;
+            lang-badge: root.lang-badge;
+            is-dirty: root.is-dirty;
+            is-theme-mode: root.is-theme-mode;
+            is-running: root.termux-ready;
+            cursor-line: root.caret-line + 1;
+            cursor-col: root.caret-col + 1;
+
+            menu-clicked => { root.edit-menu-open = false; editor.blur-editor(); root.drawer-open = true; }
+            console-clicked => { root.edit-menu-open = false; editor.blur-editor(); root.terminal-visible = true; }
+            run-clicked => { root.edit-menu-open = false; editor.blur-editor(); root.run-code(); }
+            more-clicked => { editor.blur-editor(); root.edit-menu-open = !root.edit-menu-open; }
+            cancel-theme-clicked => { root.edit-menu-open = false; root.cancel-theme-edit(); }
+            save-theme-clicked => { root.edit-menu-open = false; root.save-theme-edit(); }
+        }
+
+        if !root.is-theme-mode: EditorTabBar {
+            tabs: root.editor-tabs;
+            select-tab(id) => { root.edit-menu-open = false; editor.blur-editor(); root.select-editor-tab(id); }
+            close-tab(id) => { root.edit-menu-open = false; editor.blur-editor(); root.close-editor-tab(id); }
+            new-tab => { root.edit-menu-open = false; editor.blur-editor(); root.new-editor-tab(); }
+        }
+
+        if !root.is-theme-mode: LspStatusStrip {
+            status-label: root.lsp-status;
+            ready: root.lsp-ready;
+            missing: root.lsp-missing;
+            install-label: root.lsp-install-label;
+            error-count: root.lsp-error-count;
+            warning-count: root.lsp-warning-count;
+            problems-open: root.lsp-problems-open;
+            show-fix: root.lang-badge != "PY";
+
+            toggle-problems => { root.lsp-problems-open = !root.lsp-problems-open; }
+            trigger-completion => { root.trigger-lsp-completion(); }
+            request-hover => { root.request-lsp-hover(); }
+            format-code => { root.format-code(); }
+            request-code-action => { root.request-lsp-code-action(0, 0, ""); }
+            restart-lsp => { root.restart-lsp(); }
+            install-lsp => { root.install-lsp-server(); }
+        }
+
+        if !root.is-theme-mode && root.lsp-hover-text != "": LspHoverCard {
+            hover-text: root.lsp-hover-text;
+            dismiss => { root.dismiss-lsp-hover(); }
+        }
+
+        if !root.is-theme-mode && root.lsp-problems-open: LspProblemsPanel {
+            diagnostics: root.lsp-diagnostics;
+            show-fix: root.lang-badge != "PY";
+            jump-to-diagnostic(ln, col) => { root.jump-to-diagnostic(ln, col); }
+            fix-diagnostic(ln, col, msg) => { root.request-lsp-code-action(ln, col, msg); }
+            close-panel => { root.lsp-problems-open = false; }
+        }
+
+        editor := CodeEditor {
+            visible: !root.terminal-visible && !root.files-visible;
+            vertical-stretch: 1;
+            code <=> root.code;
+            editor-lines: root.editor-lines;
+            line-count: root.line-count;
+            visual-line-count: root.visual-line-count;
+            active-line: root.active-line;
+            caret-line: root.caret-line;
+            caret-col: root.caret-col;
+            has-selection: root.has-selection;
+
+            code-edited(t) => { root.code-edited(t); }
+            cursor-moved(x, y, cw, lh, sel) => { root.cursor-moved(x, y, cw, lh, sel); }
+        }
+
+        if !root.is-theme-mode && !root.terminal-visible && !root.files-visible && root.lsp-completions.length > 0: LspCompletionBar {
+            completions: root.lsp-completions;
+            apply-completion(txt) => { root.apply-lsp-completion(txt); }
+            dismiss => { root.dismiss-lsp-completions(); }
+        }
+
+        EditorBar {
+            vertical-stretch: 0;
+            has-selection: root.has-selection;
+            select-mode: root.select-mode;
+
+            insert-symbol(sym) => { root.insert-symbol(sym); }
+            arrow-move(dir) => { root.arrow-move(dir); }
+            toggle-select-mode => { root.toggle-select-mode(); }
+            copy-clicked => { root.clipboard-action("copy"); }
+            cut-clicked => { root.clipboard-action("cut"); }
+            paste-clicked => { root.clipboard-action("paste"); }
+            select-all-clicked => { root.select-all-requested(); }
+            clear-selection-clicked => { root.clear-selection-requested(); }
+        }
+
+        Rectangle {
+            height: max(root.safe-area-insets.bottom, root.virtual-keyboard-size.height);
+            vertical-stretch: 0;
+            background: Theme.bg-surface;
+        }
+    }
+
+    if root.edit-menu-open: EditPopover {
+        width: parent.width; height: parent.height;
+        top-offset: root.safe-area-insets.top + 56px;
+        can-undo: root.can-undo; can-redo: root.can-redo;
+        is-dirty: root.is-dirty; is-theme-mode: root.is-theme-mode; auto-save-enabled: root.auto-save-enabled;
+        dismiss => { root.edit-menu-open = false; }
+        save-clicked => { root.save-now-requested(); }
+        save-as-clicked => { editor.blur-editor(); root.open-save-as(); }
+        toggle-auto-save => { root.toggle-auto-save(); }
+        undo-clicked => { root.undo-requested(); }
+        redo-clicked => { root.redo-requested(); }
+        paste-clicked => { root.clipboard-action("paste"); }
+        select-all-clicked => { root.select-all-requested(); }
+    }
+
+    if root.drawer-open: Drawer {
+        width: parent.width; height: parent.height;
+        top-inset: root.safe-area-insets.top;
+        active-file-name: root.file-name;
+        close-drawer => { root.drawer-open = false; }
+        files-clicked => { root.open-file-manager(false); }
+        new-file-clicked => { root.open-file-manager(true); }
+        terminal-clicked => { root.terminal-visible = true; }
+        edit-theme-clicked => { root.open-theme-editor(); }
+    }
+
+    if root.files-visible: FileManager {
+        width: parent.width; height: parent.height;
+        top-inset: root.safe-area-insets.top;
+        bottom-inset: max(root.safe-area-insets.bottom, root.virtual-keyboard-size.height);
+        current-path: root.file-browser-path;
+        active-file-path: root.active-file-path-str;
+        has-storage-permission: root.has-storage-permission;
+        input-mode <=> root.file-manager-input-mode;
+        initial-input-name <=> root.file-manager-initial-name;
+        entries: root.file-entries;
+
+        back-clicked => { root.files-visible = false; }
+        grant-permission-clicked => { root.request-storage-permission(); }
+        refresh-clicked => { root.refresh-file-manager(); }
+        go-up-clicked => { root.file-manager-go-up(); }
+        jump-shortcut(k) => { root.file-manager-jump(k); }
+        open-entry(p, d) => { root.file-manager-open(p, d); }
+        create-file-requested(n) => { root.file-manager-create-file(n); }
+        create-folder-requested(n) => { root.file-manager-create-folder(n); }
+        rename-entry-requested(o, n) => { root.file-manager-rename(o, n); }
+        delete-entry-requested(p) => { root.file-manager-delete(p); }
+        save-as-requested(n) => { root.file-manager-save-as(n); }
+    }
+
+    TermuxTerminal {
+        visible: root.terminal-visible;
+        width: parent.width; height: parent.height;
+        top-inset: root.safe-area-insets.top;
+        bottom-inset: max(root.safe-area-insets.bottom, root.virtual-keyboard-size.height);
+        output: root.terminal-output;
+        output-lines: root.terminal-lines;
+        termux-ready: root.termux-ready;
+        status-label: root.termux-status;
+        is-busy: root.terminal-busy;
+        tabs: root.terminal-tabs;
+
+        back-clicked => {
+            root.terminal-visible = false;
+            if (root.lsp-missing) { root.restart-lsp(); }
+        }
+        send-command(cmd) => { root.send-terminal-command(cmd); }
+        ctrl-c-clicked => { root.send-terminal-ctrl-c(); }
+        restart-clicked => { root.restart-terminal(); }
+        clear-clicked => { root.clear-terminal(); }
+        new-tab-clicked => { root.new-terminal-tab(); }
+        select-tab-clicked(id) => { root.select-terminal-tab(id); }
+        close-tab-clicked(id) => { root.close-terminal-tab(id); }
+        notify(msg) => { root.show-toast(msg); }
+    }
+
+    if root.toast-visible: Rectangle {
+        width: min(max(80px, parent.width - 32px), toast-lbl.preferred-width + 28px);
+        height: 32px;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - max(root.safe-area-insets.bottom, root.virtual-keyboard-size.height) - 96px;
+        border-radius: 16px;
+        background: Theme.bg-elevated;
+        border-width: 1px;
+        border-color: Theme.accent-blue;
+        drop-shadow-blur: 10px;
+        drop-shadow-color: #00000070;
+
+        toast-lbl := Text {
+            x: 12px; width: parent.width - 24px; height: parent.height;
+            text: root.toast-message; color: Theme.text-primary;
+            font-size: 12px; font-weight: 600;
+            horizontal-alignment: center; vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}

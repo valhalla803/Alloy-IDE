@@ -1,0 +1,396 @@
+// Full-screen device File Manager supporting All Files Access (/storage/emulated/0), create, rename, and delete.
+
+import { Theme, FileEntryItem } from "../theme.slint";
+import { BackIcon, ArrowUpIcon, FolderIcon, FileIcon, TrashIcon, CloseIcon, RefreshIcon, EditIcon } from "icons.slint";
+import { ShortcutChip, HeaderToolBtn } from "file_manager_widgets.slint";
+
+export component FileManager inherits Rectangle {
+    in property <length> top-inset: 0px;
+    in property <length> bottom-inset: 0px;
+    in property <string> current-path: "";
+    in property <string> active-file-path: "";
+    in property <bool> has-storage-permission: false;
+    in property <[FileEntryItem]> entries;
+
+    callback back-clicked();
+    callback grant-permission-clicked();
+    callback refresh-clicked();
+    callback go-up-clicked();
+    callback jump-shortcut(string);
+    callback open-entry(string, bool);
+    callback create-file-requested(string);
+    callback create-folder-requested(string);
+    callback rename-entry-requested(string, string);
+    callback delete-entry-requested(string);
+    callback save-as-requested(string);
+
+    in-out property <string> input-mode: "";
+    in-out property <string> initial-input-name: "";
+    property <string> rename-target-path: "";
+
+    background: Theme.bg-base;
+
+    function open-input(mode: string, seed: string) {
+        submit-timer.running = false;
+        name-input.clear-focus();
+        root.initial-input-name = seed;
+        name-input.text = seed;
+        root.input-mode = mode;
+        focus-timer.running = true;
+        focus-timer.restart();
+    }
+
+    init => {
+        if (root.input-mode != "") {
+            name-input.text = root.initial-input-name;
+            focus-timer.running = true;
+            focus-timer.restart();
+        }
+    }
+    changed input-mode => {
+        if (root.input-mode != "") {
+            name-input.text = root.initial-input-name;
+            focus-timer.running = true;
+            focus-timer.restart();
+        } else {
+            focus-timer.running = false;
+            submit-timer.running = false;
+            name-input.clear-focus();
+        }
+    }
+    focus-timer := Timer {
+        interval: 60ms; running: false;
+        triggered => {
+            self.running = false;
+            if (root.input-mode != "") { name-input.focus(); }
+        }
+    }
+
+    function submit-inline() {
+        focus-timer.running = false;
+        // Commit Android IME preedit before reading name-input.text.
+        name-input.clear-focus();
+        submit-timer.running = true;
+        submit-timer.restart();
+    }
+
+    submit-timer := Timer {
+        interval: 28ms; running: false;
+        triggered => {
+            self.running = false;
+            if (name-input.text == "") { return; }
+            if (root.input-mode == "file") { root.create-file-requested(name-input.text); }
+            else if (root.input-mode == "folder") { root.create-folder-requested(name-input.text); }
+            else if (root.input-mode == "rename") { root.rename-entry-requested(root.rename-target-path, name-input.text); }
+            else if (root.input-mode == "save-as") { root.save-as-requested(name-input.text); }
+        }
+    }
+
+    // Absorb background taps so touches never leak into the editor underneath.
+    TouchArea {}
+
+    VerticalLayout {
+        spacing: 0px;
+
+        Rectangle { height: root.top-inset; vertical-stretch: 0; background: Theme.bg-surface; }
+
+        // Top Header Bar
+        Rectangle {
+            height: 54px; vertical-stretch: 0; background: Theme.bg-surface;
+            Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.border-subtle; }
+
+            HorizontalLayout {
+                padding-left: 4px; padding-right: 8px; spacing: 4px; alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 4px; alignment: start;
+                    Rectangle {
+                        width: 46px; height: 48px; border-radius: 10px;
+                        background: back-ta.pressed ? Theme.bg-elevated : transparent;
+                        BackIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon-color: Theme.text-primary; }
+                        back-ta := TouchArea { clicked => { name-input.clear-focus(); root.back-clicked(); } }
+                    }
+                    Text { text: "Files"; color: Theme.text-primary; font-size: 15px; font-weight: 700; vertical-alignment: center; }
+                }
+
+                HorizontalLayout {
+                    spacing: 5px; alignment: end;
+
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 34px; height: 34px; border-radius: 8px;
+                            background: up-ta.pressed ? Theme.accent-blue-soft : Theme.bg-elevated;
+                            border-width: 1px; border-color: Theme.border-subtle;
+                            ArrowUpIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon-color: Theme.text-primary; }
+                            up-ta := TouchArea { clicked => { name-input.clear-focus(); root.go-up-clicked(); } }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        HeaderToolBtn {
+                            label: "+ File"; fg: Theme.accent-blue; active: root.input-mode == "file";
+                            clicked => { root.open-input("file", ""); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        HeaderToolBtn {
+                            label: "+ Dir"; fg: Theme.accent-amber; active: root.input-mode == "folder";
+                            clicked => { root.open-input("folder", ""); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 34px; height: 34px; border-radius: 8px;
+                            background: ref-ta.pressed ? Theme.accent-blue-soft : Theme.bg-elevated;
+                            border-width: 1px; border-color: Theme.border-subtle;
+                            RefreshIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon-color: Theme.text-secondary; }
+                            ref-ta := TouchArea { clicked => { root.refresh-clicked(); } }
+                        }
+                    }
+                }
+            }
+        }
+
+        // All Files Access Permission Banner
+        if !root.has-storage-permission: Rectangle {
+            vertical-stretch: 0;
+            background: #2b2316;
+            Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.accent-amber; }
+
+            VerticalLayout {
+                padding: 12px; spacing: 8px;
+                Text { text: "All Files Access Required"; color: Theme.accent-amber; font-size: 13px; font-weight: 700; }
+                Text {
+                    text: "Grant storage access to browse, edit, and save files anywhere on your phone (/storage/emulated/0).";
+                    color: Theme.text-secondary; font-size: 11px; wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px; alignment: start;
+                    Rectangle {
+                        height: 34px; width: 126px; border-radius: 8px;
+                        background: perm-ta.pressed ? Theme.accent-amber.darker(0.2) : Theme.accent-amber;
+                        Text { text: "Grant Access"; color: #131620; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        perm-ta := TouchArea { clicked => { root.grant-permission-clicked(); } }
+                    }
+                    Rectangle {
+                        height: 34px; width: 92px; border-radius: 8px;
+                        background: chk-ta.pressed ? Theme.bg-elevated : Theme.bg-surface;
+                        border-width: 1px; border-color: Theme.border-subtle;
+                        Text { text: "I Granted"; color: Theme.text-primary; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                        chk-ta := TouchArea { clicked => { root.refresh-clicked(); } }
+                    }
+                }
+            }
+        }
+
+        // Path breadcrumb + Quick storage shortcuts
+        Rectangle {
+            height: 68px; vertical-stretch: 0;
+            background: Theme.bg-surface;
+            Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.border-subtle; }
+
+            VerticalLayout {
+                padding-left: 12px; padding-right: 12px; padding-top: 8px; padding-bottom: 8px; spacing: 7px;
+
+                Text {
+                    height: 16px; vertical-stretch: 0;
+                    text: root.current-path; color: Theme.text-secondary; font-family: Theme.mono-font; font-size: 11px;
+                    vertical-alignment: center; overflow: elide;
+                }
+
+                Rectangle {
+                    height: 28px; vertical-stretch: 0; clip: true;
+                    Flickable {
+                        width: parent.width; height: 28px; content-height: 28px;
+                        content-width: max(self.width, sc-row.preferred-width); interactive: true;
+
+                        sc-row := HorizontalLayout {
+                            x: 0px; y: 0px; width: self.preferred-width; height: 28px; spacing: 6px; alignment: start;
+                            ShortcutChip { label: "Storage"; tapped => { root.jump-shortcut("storage"); } }
+                            ShortcutChip { label: "Download"; tapped => { root.jump-shortcut("download"); } }
+                            ShortcutChip { label: "Documents"; tapped => { root.jump-shortcut("documents"); } }
+                            ShortcutChip { label: "Internal"; tapped => { root.jump-shortcut("internal"); } }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Inline Create File / Create Folder / Rename / Save As input bar
+        Rectangle {
+            visible: root.input-mode != "";
+            height: root.input-mode != "" ? 54px : 0px;
+            vertical-stretch: 0;
+            background: Theme.bg-elevated;
+            clip: true;
+            Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.accent-blue; }
+
+            HorizontalLayout {
+                padding: 8px; spacing: 6px; alignment: stretch;
+
+                Rectangle {
+                    horizontal-stretch: 1; min-width: 0px; height: 38px; border-radius: 8px;
+                    background: Theme.bg-base; border-width: 1px; border-color: Theme.accent-blue;
+
+                    HorizontalLayout {
+                        padding-left: 10px; padding-right: 4px; spacing: 4px;
+                        Rectangle {
+                            horizontal-stretch: 1; min-width: 0px; clip: true;
+                            Text {
+                                visible: name-input.text == "" && !name-input.has-focus;
+                                width: parent.width; height: parent.height;
+                                text: root.input-mode == "save-as" ? "Save as filename..."
+                                    : (root.input-mode == "file" ? "script.py" : (root.input-mode == "folder" ? "folder_name" : "new_name"));
+                                color: Theme.text-muted; font-family: Theme.mono-font; font-size: 12px; vertical-alignment: center;
+                            }
+                            name-input := TextInput {
+                                width: parent.width; height: parent.height;
+                                enabled: root.input-mode != "";
+                                color: Theme.text-primary;
+                                selection-background-color: self.has-selection ? Theme.selection-bg : transparent;
+                                font-family: Theme.mono-font; font-size: 13px;
+                                single-line: true; vertical-alignment: center;
+                                input-method-hints: { capitalization: CapitalizationMode.none, auto-correct: false, auto-complete: false };
+                                accepted => { root.submit-inline(); }
+                            }
+                        }
+                        VerticalLayout {
+                            visible: name-input.text != "";
+                            width: name-input.text != "" ? 26px : 0px;
+                            alignment: center;
+                            Rectangle {
+                                width: 26px; height: 26px; border-radius: 13px;
+                                background: clr-ta.pressed ? Theme.bg-elevated : transparent;
+                                Text { text: "x"; color: Theme.text-muted; font-family: Theme.mono-font; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                                clr-ta := TouchArea { clicked => { name-input.clear-focus(); name-input.text = ""; name-input.focus(); } }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: root.input-mode == "save-as" ? 80px : 68px; height: 38px; border-radius: 8px;
+                    background: root.input-mode == "save-as" ? Theme.accent-green : Theme.accent-blue;
+                    Text {
+                        text: root.input-mode == "save-as" ? "Save Here" : (root.input-mode == "rename" ? "Save" : "Create");
+                        color: Theme.bg-base; font-size: 12px; font-weight: 700;
+                        horizontal-alignment: center; vertical-alignment: center;
+                    }
+                    TouchArea { clicked => { root.submit-inline(); } }
+                }
+
+                Rectangle {
+                    width: 36px; height: 38px; border-radius: 8px; background: Theme.bg-surface;
+                    CloseIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon-color: Theme.text-muted; }
+                    TouchArea { clicked => { focus-timer.running = false; submit-timer.running = false; name-input.clear-focus(); name-input.text = ""; root.initial-input-name = ""; root.input-mode = ""; } }
+                }
+            }
+        }
+
+        // Scrollable directory listing
+        Rectangle {
+            vertical-stretch: 1; background: Theme.bg-base; clip: true;
+
+            if root.entries.length == 0: VerticalLayout {
+                alignment: center; spacing: 8px; padding: 24px;
+                Text { text: "This folder is empty"; color: Theme.text-secondary; font-size: 14px; font-weight: 600; horizontal-alignment: center; }
+                Text { text: "Tap + File or + Dir above to create something here."; color: Theme.text-muted; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+            }
+
+            if root.entries.length > 0: Flickable {
+                width: parent.width; height: parent.height;
+                content-width: parent.width;
+                content-height: max(parent.height, entry-list.preferred-height);
+
+                entry-list := VerticalLayout {
+                    width: parent.width;
+                    height: max(parent.height, self.preferred-height);
+                    padding: 10px; spacing: 6px; alignment: start;
+
+                    for item in root.entries: Rectangle {
+                        height: 54px; vertical-stretch: 0; border-radius: 10px;
+                        background: row-ta.pressed
+                            ? Theme.bg-elevated
+                            : (item.path == root.active-file-path ? Theme.accent-blue-soft : Theme.bg-surface);
+                        border-width: 1px;
+                        border-color: item.path == root.active-file-path ? Theme.accent-blue : Theme.border-subtle;
+                        clip: true;
+
+                        // Full-row tap target behind action buttons so every file/folder row is reliably clickable.
+                        row-ta := TouchArea {
+                            clicked => {
+                                name-input.clear-focus();
+                                root.open-entry(item.path, item.is-dir);
+                            }
+                        }
+
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 6px; spacing: 8px;
+
+                            VerticalLayout {
+                                horizontal-stretch: 0; alignment: center;
+                                if item.is-dir: FolderIcon { icon-color: Theme.accent-amber; }
+                                if !item.is-dir: FileIcon {
+                                    icon-color: (item.badge == "PY" || item.badge == "C" || item.badge == "CPP" || item.badge == "RS")
+                                        ? Theme.accent-blue
+                                        : Theme.text-secondary;
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1; min-width: 0px; alignment: center; spacing: 2px;
+                                Text {
+                                    min-width: 0px;
+                                    text: item.name; color: Theme.text-primary; font-family: Theme.mono-font;
+                                    font-size: 13px; font-weight: 600; overflow: elide;
+                                }
+                                Text {
+                                    min-width: 0px;
+                                    text: item.subtitle; color: Theme.text-muted; font-size: 10px; overflow: elide;
+                                }
+                            }
+
+                            HorizontalLayout {
+                                horizontal-stretch: 0; spacing: 2px; alignment: end;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 34px; height: 34px; border-radius: 7px;
+                                        background: ren-ta.pressed ? Theme.bg-elevated : transparent;
+                                        EditIcon {
+                                            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                                            icon-color: ren-ta.pressed ? Theme.accent-blue : Theme.text-muted;
+                                        }
+                                        ren-ta := TouchArea {
+                                            clicked => {
+                                                root.rename-target-path = item.path;
+                                                root.open-input("rename", item.name);
+                                            }
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 34px; height: 34px; border-radius: 7px;
+                                        background: del-ta.pressed ? Theme.accent-red-soft : transparent;
+                                        TrashIcon {
+                                            width: 16px; height: 16px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                                            icon-color: del-ta.pressed ? Theme.accent-red : Theme.text-muted;
+                                        }
+                                        del-ta := TouchArea { clicked => { root.delete-entry-requested(item.path); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle { height: root.bottom-inset; vertical-stretch: 0; background: Theme.bg-base; }
+    }
+}

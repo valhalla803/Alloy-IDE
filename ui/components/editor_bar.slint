@@ -1,0 +1,350 @@
+// Single 48px adaptive bottom accessory bar: full-width selection bar OR spacious symbol strip + compact Sel/←/→.
+
+import { Theme } from "../theme.slint";
+import {
+    CopyIcon,
+    CutIcon,
+    PasteIcon,
+    SelectAllIcon,
+    CloseIcon,
+    ArrowLeftIcon,
+    ArrowRightIcon,
+} from "icons.slint";
+
+component SymbolKey inherits Rectangle {
+    in property <string> label;
+    callback tapped(string);
+
+    width: 44px;
+    height: 40px;
+    border-radius: 7px;
+    background: ta.pressed ? Theme.accent-blue.transparentize(0.75) : Theme.bg-elevated;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+
+    Text {
+        text: root.label;
+        color: Theme.text-primary;
+        font-family: Theme.code-font;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        clicked => { root.tapped(root.label); }
+    }
+}
+
+component SelectionActionKey inherits Rectangle {
+    in property <string> label;
+    in property <bool> accent: false;
+    callback clicked();
+
+    horizontal-stretch: 1;
+    height: 48px;
+    background: transparent;
+
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: parent.width;
+        height: 40px;
+        border-radius: 8px;
+        background: ta.pressed
+            ? Theme.accent-blue.transparentize(0.7)
+            : (root.accent ? Theme.accent-blue.transparentize(0.84) : Theme.bg-surface);
+        border-width: 1px;
+        border-color: root.accent ? Theme.accent-blue : Theme.border-subtle;
+
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            spacing: 4px;
+            alignment: center;
+
+            VerticalLayout {
+                alignment: center;
+                @children
+            }
+
+            if root.label != "": Text {
+                text: root.label;
+                color: root.accent ? Theme.accent-blue : Theme.text-primary;
+                font-size: 11px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component RepeatArrowKey inherits Rectangle {
+    in property <string> dir;
+    callback step(string);
+
+    width: 36px;
+    height: 48px;
+    background: transparent;
+
+    delay-timer := Timer {
+        interval: 350ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            repeat-timer.running = true;
+            repeat-timer.restart();
+            root.step(root.dir);
+        }
+    }
+
+    repeat-timer := Timer {
+        interval: 65ms;
+        running: false;
+        triggered => {
+            root.step(root.dir);
+        }
+    }
+
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: parent.width;
+        height: 40px;
+        border-radius: 7px;
+        background: ta.pressed ? Theme.accent-blue.transparentize(0.72) : Theme.bg-elevated;
+        border-width: 1px;
+        border-color: Theme.border-subtle;
+
+        @children
+    }
+
+    ta := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.step(root.dir);
+                repeat-timer.running = false;
+                delay-timer.running = true;
+                delay-timer.restart();
+            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                delay-timer.running = false;
+                repeat-timer.running = false;
+            }
+        }
+    }
+}
+
+export component EditorBar inherits Rectangle {
+    in property <bool> has-selection: false;
+    in property <bool> select-mode: false;
+
+    callback insert-symbol(string);
+    callback arrow-move(string);
+    callback toggle-select-mode();
+    callback copy-clicked();
+    callback cut-clicked();
+    callback paste-clicked();
+    callback select-all-clicked();
+    callback clear-selection-clicked();
+
+    property <bool> show-selection-bar: root.has-selection && !root.select-mode;
+
+    height: 48px;
+    background: root.show-selection-bar ? Theme.bg-elevated : Theme.bg-surface;
+
+    Rectangle {
+        y: 0px;
+        width: parent.width;
+        height: 1px;
+        background: root.show-selection-bar ? Theme.accent-blue : Theme.border-subtle;
+    }
+
+    // Mode A: Full-width 5-button Contextual Selection Bar
+    if root.show-selection-bar: HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 5px;
+        alignment: stretch;
+
+        SelectionActionKey {
+            label: "Copy";
+            accent: true;
+            clicked => { root.copy-clicked(); }
+            CopyIcon { icon-color: Theme.accent-blue; }
+        }
+
+        SelectionActionKey {
+            label: "Cut";
+            clicked => { root.cut-clicked(); }
+            CutIcon { icon-color: Theme.text-primary; }
+        }
+
+        SelectionActionKey {
+            label: "Paste";
+            clicked => { root.paste-clicked(); }
+            PasteIcon { icon-color: Theme.text-primary; }
+        }
+
+        SelectionActionKey {
+            label: "All";
+            clicked => { root.select-all-clicked(); }
+            SelectAllIcon { icon-color: Theme.text-primary; }
+        }
+
+        SelectionActionKey {
+            label: "Done";
+            clicked => { root.clear-selection-clicked(); }
+            CloseIcon { icon-color: Theme.text-secondary; }
+        }
+    }
+
+    // Mode B: Spacious scrollable symbol strip + compact Sel & ← → nudge buttons
+    if !root.show-selection-bar: HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 5px;
+        alignment: stretch;
+
+        Rectangle {
+            min-width: 0px;
+            horizontal-stretch: 1;
+            height: 48px;
+            clip: true;
+
+            Flickable {
+                width: parent.width;
+                height: 48px;
+                content-height: 48px;
+                content-width: max(self.width, sym-strip.preferred-width + 18px);
+                interactive: true;
+
+                sym-strip := HorizontalLayout {
+                    x: 0px;
+                    y: 4px;
+                    width: self.preferred-width;
+                    height: 40px;
+                    spacing: 5px;
+                    alignment: start;
+
+                    // One-tap Paste chip at empty cursor
+                    Rectangle {
+                        width: 58px;
+                        height: 40px;
+                        border-radius: 7px;
+                        background: paste-ta.pressed ? Theme.accent-blue.transparentize(0.75) : Theme.bg-elevated;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-right: 6px;
+                            spacing: 3px;
+                            alignment: center;
+
+                            VerticalLayout {
+                                alignment: center;
+                                PasteIcon {
+                                    width: 14px;
+                                    height: 14px;
+                                    icon-color: Theme.accent-blue;
+                                }
+                            }
+                            Text {
+                                text: "Paste";
+                                color: Theme.text-primary;
+                                font-size: 11px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        paste-ta := TouchArea {
+                            clicked => { root.paste-clicked(); }
+                        }
+                    }
+
+                    for sym in ["Tab", ":", "()", "[]", "{}", "\"\"", "''", "#", "=", "+", "-", "*", "/"]: SymbolKey {
+                        label: sym;
+                        tapped(s) => { root.insert-symbol(s); }
+                    }
+                }
+            }
+
+            Rectangle {
+                x: parent.width - 18px;
+                y: 0px;
+                width: 18px;
+                height: parent.height;
+                background: @linear-gradient(90deg, transparent 0%, Theme.bg-surface 100%);
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 1px;
+                height: 28px;
+                background: Theme.border-subtle;
+            }
+        }
+
+        // Compact right cluster: Sel + ← → for optional 1-char precision nudging
+        HorizontalLayout {
+            height: 48px;
+            spacing: 3px;
+            alignment: end;
+
+            Rectangle {
+                width: 36px;
+                height: 48px;
+                background: transparent;
+
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width;
+                    height: 40px;
+                    border-radius: 7px;
+                    background: root.select-mode ? Theme.accent-blue : Theme.bg-elevated;
+                    border-width: 1px;
+                    border-color: root.select-mode ? Theme.accent-blue : Theme.border-subtle;
+
+                    Text {
+                        text: "Sel";
+                        color: root.select-mode ? Theme.bg-base : Theme.text-secondary;
+                        font-size: 11px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                TouchArea {
+                    clicked => { root.toggle-select-mode(); }
+                }
+            }
+
+            RepeatArrowKey {
+                dir: "left";
+                step(d) => { root.arrow-move(d); }
+                ArrowLeftIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    icon-color: Theme.text-primary;
+                }
+            }
+
+            RepeatArrowKey {
+                dir: "right";
+                step(d) => { root.arrow-move(d); }
+                ArrowRightIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    icon-color: Theme.text-primary;
+                }
+            }
+        }
+    }
+}

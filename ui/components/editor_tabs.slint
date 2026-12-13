@@ -1,0 +1,109 @@
+// Horizontal scrollable file tab bar for switching, closing, and opening editor files.
+
+import { Theme, EditorTabItem } from "../theme.slint";
+
+export component EditorTabBar inherits Rectangle {
+    in property <[EditorTabItem]> tabs;
+    callback select-tab(int);
+    callback close-tab(int);
+    callback new-tab();
+
+    height: 36px;
+    vertical-stretch: 0;
+    background: Theme.bg-gutter;
+    clip: true;
+
+    Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.border-subtle; }
+
+    Flickable {
+        width: parent.width; height: parent.height;
+        content-width: max(self.width, tabs-row.preferred-width);
+        content-height: self.height;
+
+        tabs-row := HorizontalLayout {
+            height: parent.height;
+            padding-left: 6px; padding-right: 8px;
+            spacing: 4px;
+            alignment: start;
+
+            for tab in root.tabs: VerticalLayout {
+                alignment: end;
+                Rectangle {
+                    height: 31px;
+                    width: tab-inner.preferred-width + 10px;
+                    border-top-left-radius: 7px;
+                    border-top-right-radius: 7px;
+                    background: tab.active ? Theme.bg-base : Theme.bg-surface;
+                    border-width: 1px;
+                    border-color: tab.active ? Theme.border-subtle : transparent;
+
+                    // Active top accent bar
+                    Rectangle {
+                        visible: tab.active;
+                        x: 6px; y: 0px;
+                        width: parent.width - 12px; height: 2px;
+                        border-radius: 1px;
+                        background: Theme.accent-blue;
+                    }
+
+                    tab-inner := HorizontalLayout {
+                        padding-left: 9px; padding-right: 4px; spacing: 5px; alignment: center;
+
+                        Rectangle {
+                            width: lbl-row.preferred-width + 2px; height: parent.height;
+                            lbl-row := HorizontalLayout {
+                                spacing: 5px; alignment: center;
+                                Text {
+                                    text: tab.title;
+                                    color: tab.active ? Theme.text-primary : Theme.text-secondary;
+                                    font-family: Theme.mono-font; font-size: 11.5px;
+                                    font-weight: tab.active ? 700 : 500;
+                                    vertical-alignment: center;
+                                }
+                                if tab.dirty: VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 6px; height: 6px; border-radius: 3px;
+                                        background: Theme.accent-amber;
+                                    }
+                                }
+                            }
+                            TouchArea { clicked => { root.select-tab(tab.id); } }
+                        }
+
+                        if root.tabs.length > 1: VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 18px; height: 18px; border-radius: 4px;
+                                background: cls-ta.pressed ? Theme.accent-red-soft : transparent;
+                                Text {
+                                    text: "x";
+                                    color: cls-ta.pressed ? Theme.accent-red : Theme.text-muted;
+                                    font-family: Theme.mono-font; font-size: 10.5px; font-weight: 700;
+                                    horizontal-alignment: center; vertical-alignment: center;
+                                }
+                                cls-ta := TouchArea { clicked => { root.close-tab(tab.id); } }
+                            }
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 26px; height: 24px; border-radius: 6px;
+                    background: add-ta.pressed ? Theme.accent-blue-soft : Theme.bg-elevated;
+                    border-width: 1px; border-color: Theme.border-subtle;
+                    Text {
+                        text: "+";
+                        color: add-ta.pressed ? Theme.accent-blue : Theme.text-secondary;
+                        font-family: Theme.mono-font; font-size: 14px; font-weight: 700;
+                        horizontal-alignment: center; vertical-alignment: center;
+                    }
+                    add-ta := TouchArea { clicked => { root.new-tab(); } }
+                }
+            }
+        }
+    }
+}

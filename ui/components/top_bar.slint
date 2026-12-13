@@ -1,0 +1,311 @@
+// Top bar with 48x48 touch targets, running Console indicator, Run pill, theme.json Cancel/Save, and Edit menu.
+
+import { Theme } from "../theme.slint";
+import {
+    MenuIcon,
+    TerminalIcon,
+    PlayIcon,
+    MoreIcon,
+    CheckIcon,
+} from "icons.slint";
+
+component IconHitButton inherits Rectangle {
+    in property <bool> enabled: true;
+    callback clicked();
+
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: ta.pressed && root.enabled ? Theme.bg-elevated : transparent;
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+
+    @children
+}
+
+export component TopBar inherits Rectangle {
+    in property <string> file-name: "main.py";
+    in property <string> lang-badge: "PY";
+    in property <bool> is-dirty: false;
+    in property <bool> is-theme-mode: false;
+    in property <bool> is-running: false;
+    in property <int> cursor-line: 1;
+    in property <int> cursor-col: 1;
+
+    callback menu-clicked();
+    callback console-clicked();
+    callback run-clicked();
+    callback more-clicked();
+    callback cancel-theme-clicked();
+    callback save-theme-clicked();
+
+    height: 54px;
+    background: Theme.bg-surface;
+
+    // Bottom divider
+    Rectangle {
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: Theme.border-subtle;
+    }
+
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 8px;
+        spacing: 2px;
+        alignment: stretch;
+
+        // Menu button (48x48)
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            IconHitButton {
+                clicked => { root.menu-clicked(); }
+                MenuIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    icon-color: Theme.text-primary;
+                }
+            }
+        }
+
+        // File title + language badge + live cursor Ln/Col subtitle
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: 1px;
+
+            HorizontalLayout {
+                min-width: 0px;
+                spacing: 6px;
+                alignment: start;
+
+                Text {
+                    min-width: 0px;
+                    text: root.file-name;
+                    color: Theme.text-primary;
+                    font-size: 14px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                if root.is-dirty: Text {
+                    text: "•";
+                    color: Theme.accent-amber;
+                    font-size: 15px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    Rectangle {
+                        height: 18px;
+                        width: badge-txt.preferred-width + 10px;
+                        border-radius: 5px;
+                        background: Theme.bg-elevated;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+
+                        badge-txt := Text {
+                            text: root.lang-badge;
+                            color: Theme.accent-blue;
+                            font-size: 9px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            Text {
+                min-width: 0px;
+                text: "Ln " + root.cursor-line + ", Col " + root.cursor-col;
+                color: Theme.text-muted;
+                font-family: Theme.mono-font;
+                font-size: 11px;
+                font-weight: 500;
+                overflow: elide;
+            }
+        }
+
+        // Standard code editing actions: Edit menu + Console (with running dot) + Run pill
+        if !root.is-theme-mode: HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: 2px;
+            alignment: end;
+
+            VerticalLayout {
+                alignment: center;
+                IconHitButton {
+                    clicked => { root.more-clicked(); }
+                    MoreIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon-color: Theme.text-primary;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                IconHitButton {
+                    clicked => { root.console-clicked(); }
+                    TerminalIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon-color: Theme.text-primary;
+                    }
+                    if root.is-running: Rectangle {
+                        x: parent.width - 14px;
+                        y: 10px;
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: Theme.accent-green;
+                        border-width: 1px;
+                        border-color: Theme.bg-surface;
+                    }
+                }
+            }
+
+            // Run pill button (48px tall touch area)
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 68px;
+                    height: 48px;
+                    background: transparent;
+
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: parent.width;
+                        height: 34px;
+                        border-radius: 17px;
+                        background: run-ta.pressed ? Theme.accent-green.darker(15%) : Theme.accent-green;
+
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 4px;
+                            VerticalLayout {
+                                alignment: center;
+                                PlayIcon {
+                                    icon-color: Theme.bg-base;
+                                }
+                            }
+                            Text {
+                                text: "Run";
+                                color: Theme.bg-base;
+                                font-size: 13px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    run-ta := TouchArea {
+                        clicked => { root.run-clicked(); }
+                    }
+                }
+            }
+        }
+
+        // Theme JSON editing actions: Edit menu + Cancel + Save pill
+        if root.is-theme-mode: HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: 4px;
+            alignment: end;
+
+            VerticalLayout {
+                alignment: center;
+                IconHitButton {
+                    clicked => { root.more-clicked(); }
+                    MoreIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon-color: Theme.text-primary;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 60px;
+                    height: 48px;
+                    background: transparent;
+
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: parent.width;
+                        height: 34px;
+                        border-radius: 10px;
+                        background: cancel-ta.pressed ? Theme.bg-elevated : transparent;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+
+                        Text {
+                            text: "Cancel";
+                            color: Theme.text-secondary;
+                            font-size: 12px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    cancel-ta := TouchArea {
+                        clicked => { root.cancel-theme-clicked(); }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 68px;
+                    height: 48px;
+                    background: transparent;
+
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: parent.width;
+                        height: 34px;
+                        border-radius: 17px;
+                        background: save-ta.pressed ? Theme.accent-green.darker(15%) : Theme.accent-green;
+
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 4px;
+                            VerticalLayout {
+                                alignment: center;
+                                CheckIcon {
+                                    icon-color: Theme.bg-base;
+                                }
+                            }
+                            Text {
+                                text: "Save";
+                                color: Theme.bg-base;
+                                font-size: 13px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    save-ta := TouchArea {
+                        clicked => { root.save-theme-clicked(); }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,325 @@
+// Alloy IDE LSP UI components: status strip, hover doc card, collapsible problems drawer, and autocomplete bar.
+
+import { Theme, LspCompletionItem, LspDiagnosticItem } from "../theme.slint";
+
+export component LspStatusStrip inherits Rectangle {
+    in property <string> status-label: "OFF";
+    in property <bool> ready: false;
+    in property <bool> missing: false;
+    in property <string> install-label: "";
+    in property <int> error-count: 0;
+    in property <int> warning-count: 0;
+    in property <bool> problems-open: false;
+    in property <bool> show-fix: true;
+
+    callback toggle-problems();
+    callback trigger-completion();
+    callback request-hover();
+    callback format-code();
+    callback request-code-action();
+    callback restart-lsp();
+    callback install-lsp();
+
+    height: 28px;
+    vertical-stretch: 0;
+    background: Theme.bg-gutter;
+
+    Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.border-subtle; }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 5px;
+        alignment: space-between;
+
+        HorizontalLayout {
+            spacing: 5px;
+            alignment: start;
+
+            // LSP Status or 1-Tap Install pill
+            Rectangle {
+                height: 20px;
+                y: 4px;
+                width: status-row.preferred-width + 20px;
+                border-radius: 5px;
+                background: root.missing ? Theme.accent-blue-soft
+                    : (root.ready ? Theme.accent-green-soft : Theme.bg-elevated);
+                border-width: 1px;
+                border-color: root.missing ? Theme.accent-blue
+                    : (root.ready ? Theme.accent-green : Theme.border-subtle);
+
+                status-row := HorizontalLayout {
+                    x: 10px;
+                    spacing: 5px;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        y: 7px;
+                        border-radius: 3px;
+                        background: root.missing ? Theme.accent-blue
+                            : (root.ready ? Theme.accent-green : Theme.text-muted);
+                    }
+
+                    Text {
+                        text: root.missing ? root.install-label : ("LSP: " + root.status-label);
+                        color: root.missing ? Theme.accent-blue
+                            : (root.ready ? Theme.accent-green : Theme.text-secondary);
+                        font-size: 10px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+
+                TouchArea {
+                    clicked => {
+                        if (root.missing) { root.install-lsp(); } else { root.restart-lsp(); }
+                    }
+                }
+            }
+
+            if root.ready: Rectangle {
+                height: 20px; y: 4px; width: 38px; border-radius: 5px;
+                background: cmp-ta.pressed ? Theme.accent-blue-soft : Theme.bg-elevated;
+                border-width: 1px; border-color: Theme.border-subtle;
+                Text {
+                    text: "Cmp"; color: Theme.accent-cyan; font-size: 10px; font-weight: 700;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+                cmp-ta := TouchArea { clicked => { root.trigger-completion(); } }
+            }
+
+            if root.ready: Rectangle {
+                height: 20px; y: 4px; width: 36px; border-radius: 5px;
+                background: doc-ta.pressed ? Theme.accent-blue-soft : Theme.bg-elevated;
+                border-width: 1px; border-color: Theme.border-subtle;
+                Text {
+                    text: "Doc"; color: Theme.accent-purple; font-size: 10px; font-weight: 700;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+                doc-ta := TouchArea { clicked => { root.request-hover(); } }
+            }
+
+            if root.ready && root.show-fix: Rectangle {
+                height: 20px; y: 4px; width: 34px; border-radius: 5px;
+                background: fix-ta.pressed ? Theme.accent-green-soft : Theme.bg-elevated;
+                border-width: 1px; border-color: Theme.border-subtle;
+                Text {
+                    text: "Fix"; color: Theme.accent-green; font-size: 10px; font-weight: 700;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+                fix-ta := TouchArea { clicked => { root.request-code-action(); } }
+            }
+
+            Rectangle {
+                height: 20px; y: 4px; width: 36px; border-radius: 5px;
+                background: fmt-ta.pressed ? Theme.accent-green-soft : Theme.bg-elevated;
+                border-width: 1px; border-color: Theme.border-subtle;
+                Text {
+                    text: "Fmt"; color: Theme.accent-amber; font-size: 10px; font-weight: 700;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+                fmt-ta := TouchArea { clicked => { root.format-code(); } }
+            }
+        }
+
+        // Right side: clickable Errors / Warnings badge
+        Rectangle {
+            height: 20px;
+            y: 4px;
+            width: diag-row.preferred-width + 20px;
+            border-radius: 5px;
+            background: root.problems-open ? Theme.bg-elevated
+                : (root.error-count > 0 ? Theme.accent-red-soft : transparent);
+            border-width: (root.problems-open || root.error-count > 0 || root.warning-count > 0) ? 1px : 0px;
+            border-color: root.error-count > 0 ? Theme.accent-red
+                : (root.warning-count > 0 ? Theme.accent-amber : Theme.border-subtle);
+
+            diag-row := HorizontalLayout {
+                x: 10px;
+                spacing: 8px;
+                alignment: center;
+
+                Text {
+                    text: "E: " + root.error-count;
+                    color: root.error-count > 0 ? Theme.accent-red : Theme.text-muted;
+                    font-size: 10px; font-weight: 700; vertical-alignment: center;
+                }
+
+                Text {
+                    text: "W: " + root.warning-count;
+                    color: root.warning-count > 0 ? Theme.accent-amber : Theme.text-muted;
+                    font-size: 10px; font-weight: 700; vertical-alignment: center;
+                }
+            }
+
+            TouchArea { clicked => { root.toggle-problems(); } }
+        }
+    }
+}
+
+export component LspHoverCard inherits Rectangle {
+    in property <string> hover-text: "";
+    callback dismiss();
+
+    height: min(140px, max(44px, hover-lbl.preferred-height + 20px));
+    vertical-stretch: 0;
+    background: Theme.bg-elevated;
+
+    Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.accent-purple; }
+
+    Flickable {
+        x: 10px;
+        y: 6px;
+        width: parent.width - 44px;
+        height: parent.height - 12px;
+        content-width: self.width;
+        content-height: hover-lbl.preferred-height;
+
+        hover-lbl := Text {
+            width: parent.width;
+            height: self.preferred-height;
+            text: root.hover-text;
+            color: Theme.text-primary;
+            font-family: Theme.mono-font;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+    }
+
+    Rectangle {
+        x: parent.width - 32px;
+        y: 6px;
+        width: 24px;
+        height: 24px;
+        border-radius: 5px;
+        background: close-h.pressed ? Theme.accent-red-soft : Theme.bg-surface;
+
+        Text {
+            text: "×"; color: Theme.text-secondary; font-size: 14px; font-weight: 700;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        close-h := TouchArea { clicked => { root.dismiss(); } }
+    }
+}
+
+export component LspProblemsPanel inherits Rectangle {
+    in property <[LspDiagnosticItem]> diagnostics;
+    in property <bool> show-fix: true;
+    callback jump-to-diagnostic(int, int);
+    callback fix-diagnostic(int, int, string);
+    callback close-panel();
+
+    height: min(150px, max(44px, root.diagnostics.length * 32px + 12px));
+    vertical-stretch: 0;
+    background: Theme.bg-terminal;
+
+    Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.border-subtle; }
+
+    if root.diagnostics.length == 0: Text {
+        text: "No problems detected in active file";
+        color: Theme.text-muted; font-size: 11px;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+
+    if root.diagnostics.length > 0: Flickable {
+        width: parent.width; height: parent.height;
+        content-width: parent.width; content-height: diag-list.preferred-height;
+
+        diag-list := VerticalLayout {
+            padding: 6px; spacing: 4px;
+
+            for item in root.diagnostics: Rectangle {
+                height: 28px; border-radius: 5px;
+                background: row-ta.pressed ? Theme.bg-elevated : Theme.bg-surface;
+                border-width: 1px; border-color: Theme.border-subtle;
+
+                HorizontalLayout {
+                    padding-left: 8px; padding-right: 8px; spacing: 8px;
+                    Text {
+                        width: 30px;
+                        text: item.severity == 1 ? "ERR" : (item.severity == 2 ? "WRN" : "INF");
+                        color: item.severity == 1 ? Theme.accent-red
+                            : (item.severity == 2 ? Theme.accent-amber : Theme.accent-cyan);
+                        font-size: 10px; font-weight: 700; vertical-alignment: center;
+                    }
+                    Text {
+                        width: 44px; text: "L" + item.line + ":" + item.col;
+                        color: Theme.text-muted; font-family: Theme.mono-font;
+                        font-size: 10px; vertical-alignment: center;
+                    }
+                    Text {
+                        horizontal-stretch: 1; text: item.message; color: Theme.text-primary;
+                        font-size: 11px; vertical-alignment: center; overflow: elide;
+                    }
+                    if root.show-fix: Rectangle {
+                        width: 34px; height: 20px; y: 4px; border-radius: 4px;
+                        background: dfix-ta.pressed ? Theme.accent-green-soft : Theme.bg-elevated;
+                        border-width: 1px; border-color: Theme.accent-green;
+                        Text {
+                            text: "Fix"; color: Theme.accent-green; font-size: 9px; font-weight: 700;
+                            horizontal-alignment: center; vertical-alignment: center;
+                        }
+                        dfix-ta := TouchArea { clicked => { root.fix-diagnostic(item.line, item.col, item.message); } }
+                    }
+                }
+                row-ta := TouchArea { width: root.show-fix ? parent.width - 46px : parent.width; clicked => { root.jump-to-diagnostic(item.line, item.col); } }
+            }
+        }
+    }
+}
+
+export component LspCompletionBar inherits Rectangle {
+    in property <[LspCompletionItem]> completions;
+    callback apply-completion(string);
+    callback dismiss();
+
+    height: 38px;
+    vertical-stretch: 0;
+    background: Theme.bg-surface;
+
+    Rectangle { y: 0px; height: 1px; width: parent.width; background: Theme.accent-blue; }
+
+    HorizontalLayout {
+        padding-left: 6px; padding-right: 6px; spacing: 4px;
+
+        Flickable {
+            horizontal-stretch: 1; height: parent.height;
+            content-height: parent.height; content-width: cmp-row.preferred-width;
+
+            cmp-row := HorizontalLayout {
+                padding-top: 5px; padding-bottom: 5px; spacing: 6px;
+
+                for item in root.completions: Rectangle {
+                    height: 28px; width: pill-row.preferred-width + 14px; border-radius: 6px;
+                    background: pill-ta.pressed ? Theme.accent-blue-soft : Theme.bg-elevated;
+                    border-width: 1px; border-color: Theme.border-subtle;
+
+                    pill-row := HorizontalLayout {
+                        x: 7px; spacing: 5px; alignment: center;
+                        Text {
+                            text: item.kind-badge; color: Theme.lsp-kind-color(item.kind-color-id);
+                            font-family: Theme.mono-font; font-size: 10px; font-weight: 700; vertical-alignment: center;
+                        }
+                        Text {
+                            text: item.label; color: Theme.text-primary;
+                            font-family: Theme.mono-font; font-size: 12px; vertical-alignment: center;
+                        }
+                    }
+                    pill-ta := TouchArea { clicked => { root.apply-completion(item.insert-text); } }
+                }
+            }
+        }
+
+        Rectangle {
+            width: 28px; height: 26px; y: 6px; border-radius: 5px;
+            background: close-ta.pressed ? Theme.accent-red-soft : Theme.bg-elevated;
+            Text {
+                text: "×"; color: Theme.text-secondary; font-size: 14px; font-weight: 700;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            close-ta := TouchArea { clicked => { root.dismiss(); } }
+        }
+    }
+}

@@ -1,0 +1,158 @@
+// Slide-over navigation drawer with File Manager, New File, Termux Terminal, and Edit Theme.
+
+import { Theme } from "../theme.slint";
+import {
+    CloseIcon,
+    FilePlusIcon,
+    FolderIcon,
+    SettingsIcon,
+    TerminalIcon,
+} from "icons.slint";
+
+component DrawerRow inherits Rectangle {
+    in property <string> label;
+    in property <string> badge: "";
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 48px;
+    vertical-stretch: 0;
+    border-radius: 10px;
+    background: ta.pressed
+        ? Theme.bg-elevated
+        : (root.active ? Theme.accent-blue-soft : transparent);
+
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 12px; spacing: 12px; alignment: start;
+
+        VerticalLayout { alignment: center; @children }
+
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.label;
+            color: root.active ? Theme.accent-blue : Theme.text-primary;
+            font-size: 14px;
+            font-weight: root.active ? 600 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.badge != "": VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 22px; width: badge-txt.preferred-width + 14px; border-radius: 11px;
+                background: Theme.bg-elevated; border-width: 1px; border-color: Theme.border-subtle;
+                badge-txt := Text {
+                    text: root.badge; color: Theme.text-muted;
+                    font-family: Theme.mono-font; font-size: 10px; font-weight: 600;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+            }
+        }
+    }
+
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component Drawer inherits Rectangle {
+    in property <length> top-inset: 0px;
+    in property <string> active-file-name: "main.py";
+    callback close-drawer();
+    callback files-clicked();
+    callback new-file-clicked();
+    callback terminal-clicked();
+    callback edit-theme-clicked();
+
+    background: #05070da8;
+
+    TouchArea { clicked => { root.close-drawer(); } }
+
+    Rectangle {
+        x: 0px; y: 0px;
+        width: min(290px, parent.width * 0.82);
+        height: parent.height;
+        background: Theme.bg-surface;
+        clip: true;
+
+        TouchArea {}
+
+        Rectangle { x: parent.width - 1px; y: 0px; width: 1px; height: parent.height; background: Theme.border-subtle; }
+
+        Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-width: parent.width;
+            content-height: max(parent.height, drawer-col.preferred-height);
+
+            drawer-col := VerticalLayout {
+                width: parent.width;
+                padding-top: root.top-inset + 12px;
+                padding-left: 16px; padding-right: 16px; padding-bottom: 24px;
+                spacing: 6px; alignment: start;
+
+                HorizontalLayout {
+                    height: 48px; alignment: space-between;
+
+                    VerticalLayout {
+                        alignment: center; spacing: 2px;
+                        Text { text: "Alloy IDE"; color: Theme.text-primary; font-size: 17px; font-weight: 700; }
+                        Text {
+                            text: "Termux • ARM64"; color: Theme.accent-green;
+                            font-family: Theme.mono-font; font-size: 11px; font-weight: 600;
+                        }
+                    }
+
+                    Rectangle {
+                        width: 48px; height: 48px; border-radius: 10px;
+                        background: close-ta.pressed ? Theme.bg-elevated : transparent;
+                        CloseIcon {
+                            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                            icon-color: Theme.text-muted;
+                        }
+                        close-ta := TouchArea { clicked => { root.close-drawer(); } }
+                    }
+                }
+
+                Rectangle { height: 1px; background: Theme.border-subtle; }
+                Rectangle { height: 6px; }
+
+                Text { text: "FILES & STORAGE"; color: Theme.text-muted; font-size: 11px; font-weight: 700; }
+
+                DrawerRow {
+                    label: "File Manager";
+                    badge: root.active-file-name;
+                    active: true;
+                    clicked => { root.close-drawer(); root.files-clicked(); }
+                    FolderIcon { icon-color: Theme.accent-amber; }
+                }
+
+                DrawerRow {
+                    label: "New File";
+                    clicked => { root.close-drawer(); root.new-file-clicked(); }
+                    FilePlusIcon { icon-color: Theme.accent-blue; }
+                }
+
+                Rectangle { height: 10px; }
+                Text { text: "ENVIRONMENT"; color: Theme.text-muted; font-size: 11px; font-weight: 700; }
+
+                DrawerRow {
+                    label: "Termux Terminal";
+                    badge: "BASH";
+                    clicked => { root.close-drawer(); root.terminal-clicked(); }
+                    TerminalIcon { icon-color: Theme.accent-green; }
+                }
+
+                Rectangle { height: 10px; }
+                Text { text: "APPEARANCE"; color: Theme.text-muted; font-size: 11px; font-weight: 700; }
+
+                DrawerRow {
+                    label: "Edit Theme (JSON)";
+                    badge: "JSON";
+                    clicked => { root.close-drawer(); root.edit-theme-clicked(); }
+                    SettingsIcon { icon-color: Theme.accent-amber; }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,36 @@
+# Rust / Cargo build outputs
+/target/
+**/*.rs.bk
+*.pdb
+
+# Android / APK build artifacts & signing secrets
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+*.p12
+local.properties
+
+# Downloaded Termux bootstrap & proot archives (re-fetch via scripts/fetch_termux_assets.py)
+android/assets/*.zip
+android/assets/termux-bootstrap.zip
+android/assets/termux-proot.zip
+
+# Local archives & temporary files
+*.zip
+*.tar.gz
+*.log
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Editor & OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

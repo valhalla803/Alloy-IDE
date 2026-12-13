@@ -1,0 +1,187 @@
+import "fonts/JetBrainsMono-Regular.ttf";
+// Shared Alloy IDE theme tokens and syntax/editor/terminal/LSP data models for Slint 1.19.1.
+
+export struct SyntaxSpan {
+    text: string,
+    kind: int,
+}
+
+export struct BracketGuideItem {
+    col: int,
+    color-id: int,
+}
+
+export struct EditorLine {
+    line-number: int,
+    is-first-wrap: bool,
+    spans: [SyntaxSpan],
+    has-sel: bool,
+    sel-start-col: int,
+    sel-end-col: int,
+    diag-severity: int,
+    guides: [BracketGuideItem],
+}
+
+export struct EditorTabItem {
+    id: int,
+    title: string,
+    dirty: bool,
+    active: bool,
+}
+
+export struct FileEntryItem {
+    name: string,
+    path: string,
+    is-dir: bool,
+    subtitle: string,
+    badge: string,
+}
+
+export struct TerminalTabItem {
+    id: int,
+    title: string,
+    active: bool,
+    busy: bool,
+}
+
+export struct TerminalLineItem {
+    text: string,
+    kind: int,
+}
+
+export struct LspCompletionItem {
+    label: string,
+    insert-text: string,
+    detail: string,
+    kind-badge: string,
+    kind-color-id: int,
+}
+
+export struct LspDiagnosticItem {
+    line: int,
+    col: int,
+    severity: int,
+    message: string,
+}
+
+export global Theme {
+    // Core surfaces
+    in-out property <color> bg-base: #131620;
+    in-out property <color> bg-surface: #1a1e2b;
+    in-out property <color> bg-elevated: #23293a;
+    in-out property <color> bg-gutter: #151924;
+    in-out property <color> bg-terminal: #0e111a;
+    in-out property <color> border-subtle: #2a3147;
+
+    // Text hierarchy
+    in-out property <color> text-primary: #e4e8f5;
+    in-out property <color> text-secondary: #a9b2cc;
+    in-out property <color> text-muted: #626c8a;
+    in-out property <color> text-active-line-num: #cfd6eb;
+
+    // Brand and semantic accents
+    in-out property <color> accent-blue: #7aa2f7;
+    in-out property <color> accent-green: #3fb97c;
+    in-out property <color> accent-red: #f7768e;
+    in-out property <color> accent-amber: #e0af68;
+    in-out property <color> accent-purple: #bb9af7;
+    in-out property <color> accent-cyan: #7dcfff;
+    in-out property <color> accent-blue-soft: #7aa2f724;
+    in-out property <color> accent-green-soft: #3fb97c29;
+    in-out property <color> accent-red-soft: #f7768e26;
+
+    // Editor highlight overlays
+    in-out property <color> active-line-bg: #20243390;
+    in-out property <color> selection-bg: #7aa2f730;
+    in-out property <color> selection-underlay: #7aa2f738;
+    in-out property <color> caret-color: #f8f9fc;
+
+    // Syntax token palette
+    in-out property <color> syn-plain: #e4e8f5;
+    in-out property <color> syn-keyword: #bb9af7;
+    in-out property <color> syn-string: #9ece6a;
+    in-out property <color> syn-number: #ff9e64;
+    in-out property <color> syn-comment: #626c8a;
+    in-out property <color> syn-function: #7aa2f7;
+    in-out property <color> syn-operator: #89ddff;
+    in-out property <color> syn-key: #7dcfff;
+    in-out property <color> syn-builtin: #2ac3de;
+
+    // Backward-compatible aliases
+    in-out property <color> bg-primary: root.bg-base;
+    in-out property <color> bg-secondary: root.bg-surface;
+    in-out property <color> bg-tertiary: root.bg-elevated;
+    in-out property <color> bg-editor: root.bg-base;
+    in-out property <color> bg-console: root.bg-terminal;
+    in-out property <color> bg-drawer: root.bg-surface;
+    in-out property <color> border: root.border-subtle;
+    in-out property <color> border-color: root.border-subtle;
+    in-out property <color> accent: root.accent-blue;
+    in-out property <color> accent-primary: root.accent-blue;
+    in-out property <color> accent-danger: root.accent-red;
+    in-out property <color> accent-success: root.accent-green;
+    in-out property <color> accent-warning: root.accent-amber;
+
+    // Typography
+    out property <string> mono-font: "JetBrains Mono";
+    in-out property <string> code-font: "JetBrains Mono";
+    in-out property <string> font-mono: root.code-font;
+    in-out property <length> code-font-size: 13px;
+    in-out property <length> font-size-code: root.code-font-size;
+    in-out property <float> code-line-height-factor: 1.35;
+
+    public pure function token-color(kind: int) -> color {
+        if (kind == 1) { return root.syn-keyword; }
+        if (kind == 2) { return root.syn-string; }
+        if (kind == 3) { return root.syn-number; }
+        if (kind == 4) { return root.syn-comment; }
+        if (kind == 5) { return root.syn-function; }
+        if (kind == 6) { return root.syn-operator; }
+        if (kind == 7) { return root.syn-key; }
+        if (kind == 8) { return root.syn-builtin; }
+        if (kind == 10) { return #ffd700; }
+        if (kind == 11) { return #da70d6; }
+        if (kind == 12) { return #179fff; }
+        if (kind == 13) { return #3fb97c; }
+        if (kind == 14) { return #ff9e64; }
+        if (kind == 15) { return #2ac3de; }
+        if (kind == 16) { return #f7768e; }
+        if (kind == 17) { return #a6e3a1; }
+        if (kind == 18) { return #bb9af7; }
+        if (kind == 19) { return #f9e2af; }
+        if (kind == 20) { return #ff4d6d; }
+        return root.syn-plain;
+    }
+
+    public pure function term-line-color(kind: int) -> color {
+        if (kind == 1) { return root.accent-cyan; }
+        if (kind == 2) { return root.syn-string; }
+        if (kind == 3) { return root.accent-red; }
+        if (kind == 4) { return root.accent-amber; }
+        if (kind == 5) { return root.accent-purple; }
+        if (kind == 6) { return root.text-muted; }
+        return root.text-primary;
+    }
+
+    public pure function bracket-guide-color(cid: int) -> color {
+        if (cid == 0) { return #ffd7003a; }
+        if (cid == 1) { return #da70d63a; }
+        if (cid == 2) { return #179fff3a; }
+        if (cid == 3) { return #3fb97c3a; }
+        if (cid == 4) { return #ff9e643a; }
+        if (cid == 5) { return #2ac3de3a; }
+        if (cid == 6) { return #f7768e3a; }
+        if (cid == 7) { return #a6e3a13a; }
+        if (cid == 8) { return #bb9af73a; }
+        return #f9e2af3a;
+    }
+
+    public pure function lsp-kind-color(kind: int) -> color {
+        if (kind == 1) { return root.accent-blue; }
+        if (kind == 2) { return root.accent-cyan; }
+        if (kind == 3) { return root.accent-amber; }
+        if (kind == 4) { return root.accent-green; }
+        if (kind == 5) { return root.accent-purple; }
+        return root.text-muted;
+    }
+}

@@ -1,0 +1,32 @@
+// Reusable chip and header button widgets for FileManager.
+
+import { Theme } from "../theme.slint";
+
+export component ShortcutChip inherits Rectangle {
+    in property <string> label;
+    callback tapped();
+    height: 28px; width: txt.preferred-width + 18px; border-radius: 14px;
+    background: ta.pressed ? Theme.accent-blue-soft : Theme.bg-elevated;
+    border-width: 1px; border-color: ta.pressed ? Theme.accent-blue : Theme.border-subtle;
+    txt := Text {
+        text: root.label; color: Theme.text-secondary; font-size: 11px; font-weight: 600;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    ta := TouchArea { clicked => { root.tapped(); } }
+}
+
+export component HeaderToolBtn inherits Rectangle {
+    in property <string> label;
+    in property <color> fg: Theme.text-primary;
+    in property <bool> active: false;
+    in property <length> btn-w: 56px;
+    callback clicked();
+    width: root.btn-w; height: 34px; border-radius: 8px;
+    background: ta.pressed ? Theme.accent-blue-soft : Theme.bg-elevated;
+    border-width: 1px; border-color: root.active ? root.fg : Theme.border-subtle;
+    Text {
+        text: root.label; color: root.fg; font-size: 11px; font-weight: 700;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
