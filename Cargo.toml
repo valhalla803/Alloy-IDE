@@ -26,6 +26,7 @@ build_targets = ["aarch64-linux-android"]
 # Packages android/assets/termux-bootstrap.zip and termux-proot.zip into APK assets/
 assets = "android/assets"
 resources = "android/res"
+java_sources = "android/java"
 strip = "default"
 
 [package.metadata.android.sdk]
@@ -44,10 +45,23 @@ name = "android.permission.READ_EXTERNAL_STORAGE"
 [[package.metadata.android.uses_permission]]
 name = "android.permission.WRITE_EXTERNAL_STORAGE"
 
+[[package.metadata.android.uses_permission]]
+name = "android.permission.FOREGROUND_SERVICE"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.WAKE_LOCK"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.POST_NOTIFICATIONS"
+
 [package.metadata.android.application]
 label = "Alloy IDE"
 icon = "@mipmap/ic_launcher"
 extract_native_libs = true
+
+[[package.metadata.android.application.service]]
+name = ".BackgroundRunService"
+exported = false
 
 [[package.metadata.android.application.activity]]
 name = "android.app.NativeActivity"
