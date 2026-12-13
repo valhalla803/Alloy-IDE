@@ -228,6 +228,12 @@ mod imp {
         PathBuf::from("/storage/emulated/0")
     }
 
+    pub fn with_bridge<R>(f: impl FnOnce(&mut jni::JNIEnv<'_>, &JObject<'_>) -> R) -> Option<R> {
+        let bridge = BRIDGE.get()?;
+        let mut env = bridge.vm.attach_current_thread().ok()?;
+        Some(f(&mut env, bridge.activity.as_obj()))
+    }
+
     fn sdk_int(env: &mut jni::JNIEnv<'_>) -> i32 {
         let sdk = env
             .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")
@@ -256,6 +262,11 @@ pub fn request_all_files_access() -> Result<(), String> {
 #[cfg(target_os = "android")]
 pub fn external_storage_root() -> PathBuf {
     imp::external_storage_root()
+}
+
+#[cfg(target_os = "android")]
+pub fn with_android_bridge<R>(f: impl FnOnce(&mut jni::JNIEnv<'_>, &jni::objects::JObject<'_>) -> R) -> Option<R> {
+    imp::with_bridge(f)
 }
 
 #[cfg(not(target_os = "android"))]

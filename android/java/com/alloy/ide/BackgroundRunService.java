@@ -70,9 +70,10 @@ public class BackgroundRunService extends Service {
             NotificationChannel ch = new NotificationChannel(
                 CHANNEL_ID,
                 "Background Execution",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_DEFAULT
             );
             ch.setDescription("Keeps Termux scripts running while Alloy IDE is in the background.");
+            ch.setSound(null, null);
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
                 nm.createNotificationChannel(ch);
