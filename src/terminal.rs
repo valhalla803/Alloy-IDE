@@ -144,6 +144,9 @@ pub fn send_command(state: AppState, weak: Weak<MainWindow>, raw_cmd: String) {
         (id, tx, busy)
     };
     if already_busy { return; }
+    if state.bg_run_enabled {
+        let _ = crate::android_bg::start_background_service(&format!("Running: {cmd}"));
+    }
     sync_terminal_ui(&state, &weak);
 
     if let Some(tx) = tx_opt {
@@ -165,14 +168,14 @@ pub fn send_command(state: AppState, weak: Weak<MainWindow>, raw_cmd: String) {
 
 /// Sends SIGINT (^C) to the active tab's process group and clears busy state.
 pub fn send_ctrl_c(state: &AppState, weak: &Weak<MainWindow>) {
-    let pid = {
+    let (pid, any_busy) = {
         let mut mgr = lock_unpoisoned(&state.terminal);
-        if let Some(s) = mgr.active_mut() {
-            s.buffer.push_str("^C\n");
-            s.busy = false;
-            s.active_pid
-        } else { None }
+        let p = if let Some(s) = mgr.active_mut() {
+            s.buffer.push_str("^C\n"); s.busy = false; s.active_pid
+        } else { None };
+        (p, mgr.tabs.iter().any(|t| t.busy))
     };
+    if !any_busy { crate::android_bg::stop_background_service(); }
     sync_terminal_ui(state, weak);
     if let Some(pid) = pid {
         #[cfg(unix)]
@@ -204,6 +207,9 @@ pub fn run_active_file(state: AppState, weak: Weak<MainWindow>) {
             s.stdin_tx.clone()
         })
     };
+    if state.bg_run_enabled {
+        let _ = crate::android_bg::start_background_service(&format!("Running {} in background", state.active_file));
+    }
     sync_terminal_ui(&state, &weak);
 
     if let Some(tx) = tx_opt {
@@ -320,14 +326,19 @@ fn pump_stream<R: Read>(mut reader: R, state: AppState, tab_id: i32, dirty: Arc<
             Ok(n) => {
                 let text = String::from_utf8_lossy(&buf[..n]);
                 let mut mgr = lock_unpoisoned(&state.terminal);
+                let mut finished = false;
                 if let Some(s) = mgr.by_id_mut(tab_id) {
                     if text.contains(RUN_DONE_MARKER) {
                         let cleaned = text.replace(RUN_DONE_MARKER, "");
                         if !cleaned.is_empty() { s.buffer.push_str(&cleaned); }
                         s.busy = false;
+                        finished = true;
                     } else {
                         s.buffer.push_str(&text);
                     }
+                }
+                if finished && !mgr.tabs.iter().any(|t| t.busy) {
+                    crate::android_bg::stop_background_service();
                 }
                 dirty.store(true, Ordering::Release);
             }

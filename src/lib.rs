@@ -46,7 +46,6 @@ type CursorGuard = Rc<Cell<bool>>;
 #[unsafe(no_mangle)]
 pub fn android_main(app: slint::android::AndroidApp) {
     android_storage::init_android_storage(&app);
-    android_bg::init_android_bg(&app);
     let base_dir = app.internal_data_path().unwrap_or_else(|| PathBuf::from("."));
     let termux_env = TermuxEnv::from_base_dir(&base_dir);
     let _ = termux_env.stage_assets_from_apk(&app);
@@ -74,6 +73,7 @@ pub fn run_ui(
 
     window.set_editor_lines(ModelRc::from(cache.borrow().model.clone()));
     window.set_auto_save_enabled(state.borrow().auto_save_enabled);
+    window.set_bg_run_enabled(state.borrow().bg_run_enabled);
 
     let initial_snap = { let mut g = state.borrow_mut(); UiSnapshot::from_state(&mut g, true) };
     apply_full_ui(&window, &initial_snap, true, &suppress_cursor, &cache);
@@ -264,6 +264,30 @@ fn wire_terminal_and_theme_callbacks(
     sup_guard: &CursorGuard,
     cache: &SharedCache,
 ) {
+    let (weak, st) = (window.as_weak(), Rc::clone(state));
+    window.on_toggle_bg_run(move || {
+        let (enabled, any_busy, active_file) = {
+            let mut g = st.borrow_mut();
+            g.bg_run_enabled = !g.bg_run_enabled;
+            let _ = std::fs::write(g.workspace_root.join(".alloy_bgrun"), if g.bg_run_enabled { "1" } else { "0" });
+            let busy = g.terminal.lock().map(|m| m.tabs.iter().any(|t| t.busy)).unwrap_or(false);
+            (g.bg_run_enabled, busy, g.active_file.clone())
+        };
+        let toast = if enabled {
+            if any_busy {
+                let _ = android_bg::start_background_service(&format!("Running {active_file} in background"));
+            }
+            android_bg::request_notification_permission()
+        } else {
+            android_bg::stop_background_service();
+            "Background Run: OFF".to_string()
+        };
+        if let Some(win) = weak.upgrade() {
+            win.set_bg_run_enabled(enabled);
+            win.invoke_show_toast(SharedString::from(toast));
+        }
+    });
+
     let (weak, st) = (window.as_weak(), Rc::clone(state));
     window.on_run_code(move || {
         let (is_dirty, state_clone) = {

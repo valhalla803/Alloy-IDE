@@ -29,7 +29,7 @@ export component MainWindow inherits Window {
     in-out property <string> file-name: "main.py";
     in-out property <string> lang-badge: "PY";
     in-out property <bool> is-dirty: false;
-    in-out property <bool> auto-save-enabled: true;
+    in-out property <bool> auto-save-enabled: true; in-out property <bool> bg-run-enabled: false;
     in-out property <bool> is-theme-mode: false;
     in-out property <bool> can-undo: false;
     in-out property <bool> can-redo: false;
@@ -88,7 +88,7 @@ export component MainWindow inherits Window {
     callback auto-save-requested();
     callback save-now-requested();
     callback open-save-as();
-    callback toggle-auto-save();
+    callback toggle-auto-save(); callback toggle-bg-run();
     callback file-manager-save-as(string);
     callback insert-symbol(string);
     callback arrow-move(string);
@@ -299,11 +299,12 @@ export component MainWindow inherits Window {
         width: parent.width; height: parent.height;
         top-offset: root.safe-area-insets.top + 56px;
         can-undo: root.can-undo; can-redo: root.can-redo;
-        is-dirty: root.is-dirty; is-theme-mode: root.is-theme-mode; auto-save-enabled: root.auto-save-enabled;
+        is-dirty: root.is-dirty; is-theme-mode: root.is-theme-mode; auto-save-enabled: root.auto-save-enabled; bg-run-enabled: root.bg-run-enabled;
         dismiss => { root.edit-menu-open = false; }
         save-clicked => { root.save-now-requested(); }
         save-as-clicked => { editor.blur-editor(); root.open-save-as(); }
         toggle-auto-save => { root.toggle-auto-save(); }
+        toggle-bg-run => { root.toggle-bg-run(); }
         find-clicked => { root.find-open = true; }
         undo-clicked => { root.undo-requested(); }
         redo-clicked => { root.redo-requested(); }
