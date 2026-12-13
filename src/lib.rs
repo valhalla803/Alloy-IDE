@@ -1,5 +1,6 @@
 //! Alloy IDE entry point and Slint UI callback wiring (Rust Edition 2024 + Slint 1.19.1).
 
+pub mod android_bg;
 pub mod android_storage;
 pub mod brackets;
 pub mod editor_assist;
@@ -45,6 +46,7 @@ type CursorGuard = Rc<Cell<bool>>;
 #[unsafe(no_mangle)]
 pub fn android_main(app: slint::android::AndroidApp) {
     android_storage::init_android_storage(&app);
+    android_bg::init_android_bg(&app);
     let base_dir = app.internal_data_path().unwrap_or_else(|| PathBuf::from("."));
     let termux_env = TermuxEnv::from_base_dir(&base_dir);
     let _ = termux_env.stage_assets_from_apk(&app);

@@ -39,6 +39,7 @@ pub struct AppState {
     pub code: String,
     pub is_dirty: bool,
     pub auto_save_enabled: bool,
+    pub bg_run_enabled: bool,
     pub is_theme_mode: bool,
     pub cursor: CursorState,
     pub rust_owned_selection: bool,
@@ -81,6 +82,8 @@ impl AppState {
         let auto_save_enabled = fs::read_to_string(workspace_root.join(".alloy_autosave"))
             .map(|v| v.trim() != "0")
             .unwrap_or(true);
+        let bg_run_enabled = fs::read_to_string(workspace_root.join(".alloy_bgrun"))
+            .map(|v| v.trim() == "1").unwrap_or(false);
         let mut cursor = CursorState::default();
         cursor.set_collapsed(&initial_code, initial_code.len());
         let editor_tabs = EditorTabManager::new(EditorTab {
@@ -94,7 +97,7 @@ impl AppState {
             editor_tabs,
             active_file: DEFAULT_FILE_NAME.to_string(), active_path: initial_path,
             current_dir: start_dir, jumped_to_external_once: jumped, code: initial_code,
-            is_dirty: false, auto_save_enabled, is_theme_mode: false, cursor,
+            is_dirty: false, auto_save_enabled, bg_run_enabled, is_theme_mode: false, cursor,
             rust_owned_selection: false, undo_stack: UndoStack::default(),
             edit_version: 0, suppress_smart_assist: false, visual_map: Vec::new(),
             find: FindState::default(),
