@@ -72,12 +72,35 @@ jobs:
           cargo fetch --target aarch64-linux-android
           python3 scripts/fix_slint_android_ime.py
 
-      - name: Build release APK
-        run: cargo apk2 build --lib --release
-
-      - name: Align & sign APK with Release Keystore
+      - name: Prepare temporary release keystore & signing config
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ]; then
+            echo "::error::Missing ANDROID_KEYSTORE_BASE64 or ANDROID_KEYSTORE_PASSWORD secret!"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          python3 - << 'PY'
+          import os, json
+          from pathlib import Path
+          ks_path = os.path.join(os.environ["RUNNER_TEMP"], "release.jks")
+          ks_pass = os.environ["KEYSTORE_PASS"]
+          block = (
+              "\n[package.metadata.android.signing.release]\n"
+              f"path = {json.dumps(ks_path)}\n"
+              f"keystore_password = {json.dumps(ks_pass)}\n"
+          )
+          with Path("Cargo.toml").open("a", encoding="utf-8") as fh:
+              fh.write(block)
+          PY
+
+      - name: Build signed release APK
+        run: cargo apk2 build --lib --release
+
+      - name: Verify, package & checksum APK
+        env:
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -96,32 +119,29 @@ jobs:
 
           zipalign -f -p 4 "$RAW_APK" "$ALIGNED_APK"
 
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
-            EFFECTIVE_KEY_PASS="${KEY_PASS:-$KEYSTORE_PASS}"
-            export EFFECTIVE_KEY_PASS
-            apksigner sign \
-              --ks "$RUNNER_TEMP/release.jks" \
-              --ks-key-alias "$KEY_ALIAS" \
-              --ks-pass env:KEYSTORE_PASS \
-              --key-pass env:EFFECTIVE_KEY_PASS \
-              --v2-signing-enabled true \
-              --v3-signing-enabled true \
-              --out "$FINAL_APK" \
-              "$ALIGNED_APK"
-            apksigner verify --verbose "$FINAL_APK"
-          else
-            echo "::error::Missing ANDROID_KEYSTORE_BASE64 secret! Configure your signing secrets in Settings -> Secrets and variables -> Actions."
-            exit 1
-          fi
+          EFFECTIVE_KEY_PASS="${KEY_PASS:-$KEYSTORE_PASS}"
+          export EFFECTIVE_KEY_PASS
+          apksigner sign \
+            --ks "$RUNNER_TEMP/release.jks" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASS \
+            --key-pass env:EFFECTIVE_KEY_PASS \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$FINAL_APK" \
+            "$ALIGNED_APK"
 
+          apksigner verify --verbose "$FINAL_APK"
           (cd "$OUT_DIR" && sha256sum "$(basename "$FINAL_APK")" > "$(basename "$FINAL_APK").sha256")
+
           echo "FINAL_APK=$FINAL_APK" >> "$GITHUB_ENV"
           echo "FINAL_SHA=${FINAL_APK}.sha256" >> "$GITHUB_ENV"
 
-      - name: Clean up temporary keystore
+      - name: Clean up temporary keystore & Cargo.toml
         if: always()
-        run: rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/alloy-ide-aligned.apk"
+        run: |
+          rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/alloy-ide-aligned.apk"
+          git checkout -- Cargo.toml || true
 
       - name: Upload APK build artifact
         uses: actions/upload-artifact@v4
