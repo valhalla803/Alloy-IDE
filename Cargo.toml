@@ -14,6 +14,7 @@ libc = "0.2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+alloy-pyfix = { git = "https://github.com/valhalla803/alloy-pyfix", tag = "v0.1.1" }
 
 [build-dependencies]
 slint-build = "1.19.1"
@@ -82,3 +83,4 @@ categories = ["android.intent.category.LAUNCHER"]
 # [package.metadata.android.signing.release]
 # path = "/path/to/your-release.jks"
 # keystore_password = "your_keystore_password"
+

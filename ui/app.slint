@@ -216,7 +216,7 @@ export component MainWindow inherits Window {
             error-count: root.lsp-error-count;
             warning-count: root.lsp-warning-count;
             problems-open: root.lsp-problems-open;
-            show-fix: root.lang-badge != "PY";
+            show-fix: root.lsp-ready || root.lang-badge == "PY";
 
             toggle-problems => { root.lsp-problems-open = !root.lsp-problems-open; }
             trigger-completion => { root.trigger-lsp-completion(); }
@@ -234,7 +234,7 @@ export component MainWindow inherits Window {
 
         if !root.is-theme-mode && root.lsp-problems-open: LspProblemsPanel {
             diagnostics: root.lsp-diagnostics;
-            show-fix: root.lang-badge != "PY";
+            show-fix: root.lsp-ready || root.lang-badge == "PY";
             jump-to-diagnostic(ln, col) => { root.jump-to-diagnostic(ln, col); }
             fix-diagnostic(ln, col, msg) => { root.request-lsp-code-action(ln, col, msg); }
             close-panel => { root.lsp-problems-open = false; }

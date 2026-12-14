@@ -234,17 +234,41 @@ pub fn wire_lsp_callbacks(
         if let Some(win) = weak.upgrade() { win.set_lsp_hover_text(SharedString::new()); }
     });
 
-    let (weak, st) = (window.as_weak(), Rc::clone(state));
+    let (weak, st, sup, ch) = (window.as_weak(), Rc::clone(state), Rc::clone(sup_guard), Rc::clone(cache));
     window.on_request_lsp_code_action(move |line_1, col_1, msg| {
+        let is_py = {
+            let g = st.borrow();
+            if g.is_theme_mode { return; }
+            g.language_badge() == "PY"
+        };
+        if is_py {
+            match run_python_syntax_fix(&st, &weak) {
+                PyFixOutcome::Applied(snap, toast) => {
+                    if let Some(win) = weak.upgrade() {
+                        apply_full_ui(&win, &snap, true, &sup, &ch);
+                        win.invoke_schedule_auto_save();
+                        win.invoke_show_toast(SharedString::from(toast));
+                    }
+                    return;
+                }
+                PyFixOutcome::Hint(hint) => {
+                    if let Some(win) = weak.upgrade() {
+                        win.invoke_show_toast(SharedString::from(hint));
+                    }
+                    return;
+                }
+                PyFixOutcome::None => {}
+            }
+        }
         let g = st.borrow();
-        if g.is_theme_mode { return; }
         let (line_0, col_0) = if line_1 > 0 {
             ((line_1 - 1) as usize, col_1.saturating_sub(1).max(0) as usize)
         } else {
             g.caret_line_col()
         };
         if !lsp_client::request_code_action(line_0, col_0, msg.as_str()) {
-            if let Some(win) = weak.upgrade() { win.invoke_show_toast("LSP not ready".into()); }
+            let fallback = if is_py { "No Python syntax fixes needed" } else { "LSP not ready" };
+            if let Some(win) = weak.upgrade() { win.invoke_show_toast(fallback.into()); }
         }
     });
 
@@ -317,4 +341,37 @@ pub fn wire_lsp_callbacks(
             terminal::send_command(state_clone, weak.clone(), cmd.to_string());
         }
     });
+}
+
+enum PyFixOutcome {
+    Applied(UiSnapshot, String),
+    Hint(String),
+    None,
+}
+
+fn run_python_syntax_fix(st: &SharedState, weak: &Weak<MainWindow>) -> PyFixOutcome {
+    let mut guard = st.borrow_mut();
+    let g = &mut *guard;
+    let res = alloy_pyfix::fix_source(&g.code);
+    if res.changed() {
+        g.undo_stack.push(g.code.clone(), g.cursor.cursor_byte, g.cursor.anchor_byte);
+        let summary = res.summary();
+        g.code = res.source;
+        g.edit_version = g.edit_version.wrapping_add(1);
+        g.cursor.clamp_to(&g.code);
+        g.cursor.select_mode = false;
+        g.rust_owned_selection = false;
+        g.is_dirty = true;
+        let (line_0, col_0) = g.caret_line_col();
+        lsp_client::notify_document_change(
+            &g.termux_env, &g.active_path, g.language_badge(), &g.code,
+            line_0, col_0, String::new(), false, true,
+        );
+        lsp_tools::schedule_python_diagnostics(g.termux_env.clone(), g.code.clone(), weak.clone());
+        return PyFixOutcome::Applied(UiSnapshot::from_state(g, true), summary);
+    }
+    if let Some(hint) = res.suggestions().first() {
+        return PyFixOutcome::Hint(format!("Hint (L{}): {}", hint.line, hint.message));
+    }
+    PyFixOutcome::None
 }

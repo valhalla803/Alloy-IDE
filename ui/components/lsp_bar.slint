@@ -101,7 +101,7 @@ export component LspStatusStrip inherits Rectangle {
                 doc-ta := TouchArea { clicked => { root.request-hover(); } }
             }
 
-            if root.ready && root.show-fix: Rectangle {
+            if root.show-fix: Rectangle {
                 height: 20px; y: 4px; width: 34px; border-radius: 5px;
                 background: fix-ta.pressed ? Theme.accent-green-soft : Theme.bg-elevated;
                 border-width: 1px; border-color: Theme.border-subtle;

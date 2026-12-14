@@ -163,8 +163,9 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "alloy-ide"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
+ "alloy-pyfix",
  "jni 0.21.1",
  "libc",
  "serde",
@@ -173,6 +174,11 @@ dependencies = [
  "slint-build",
  "zip",
 ]
+
+[[package]]
+name = "alloy-pyfix"
+version = "0.1.1"
+source = "git+https://github.com/valhalla803/alloy-pyfix?tag=v0.1.1#d20aa4b7eec86d501fcca5ac04fba243aa96ee59"
 
 [[package]]
 name = "android-activity"

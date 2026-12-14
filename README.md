@@ -58,7 +58,7 @@ Most mobile code editors wrap a browser WebView or ship a plain text field with 
 
 | Language | Highlighting | LSP Server | Formatter (`Fmt`) | Quick Fix (`Fix`) |
 | :--- | :---: | :--- | :--- | :---: |
-| **Python** | ✓ | `pylsp` + `ruff` | `black` | — |
+| **Python** | ✓ | `pylsp` + `ruff` | `black` | ✓ (`alloy-pyfix`) |
 | **C / C++** | ✓ | `clangd` | `clang-format` | ✓ |
 | **Rust** | ✓ | `rust-analyzer` | `rustfmt` | ✓ |
 | **JavaScript** | ✓ | — | — | — |
