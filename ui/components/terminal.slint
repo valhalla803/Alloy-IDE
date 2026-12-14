@@ -2,7 +2,7 @@
 
 import { Theme, TerminalTabItem, TerminalLineItem } from "../theme.slint";
 import { BackIcon, TrashIcon } from "icons.slint";
-import { TerminalTabBar, TerminalQuickBar, TerminalRunningBar } from "terminal_bar.slint";
+import { TerminalTabBar, TerminalQuickBar } from "terminal_bar.slint";
 
 export component TermuxTerminal inherits Rectangle {
     in property <length> top-inset: 0px;
@@ -66,16 +66,8 @@ export component TermuxTerminal inherits Rectangle {
         }
     }
 
-    changed is-busy => {
-        if (root.is-busy) {
-            submit-timer.running = false;
-            cmd-input.clear-focus();
-        }
-    }
-
     function submit-cmd() {
-        if (root.is-busy) { return; }
-        cmd-input.clear-focus();
+        if (!root.is-busy) { cmd-input.clear-focus(); }
         submit-timer.running = true;
         submit-timer.restart();
     }
@@ -85,7 +77,7 @@ export component TermuxTerminal inherits Rectangle {
         running: false;
         triggered => {
             self.running = false;
-            if (root.is-busy || cmd-input.text == "") { return; }
+            if (!root.is-busy && cmd-input.text == "") { return; }
             root.select-mode = false;
             root.auto-follow = true;
             root.send-command(cmd-input.text);
@@ -294,18 +286,15 @@ export component TermuxTerminal inherits Rectangle {
                 sel-input.select-all();
                 root.notify("Selected all");
             }
-            paste-clicked => { if (!root.is-busy) { root.select-mode = false; cmd-input.focus(); cmd-input.paste(); } }
+            paste-clicked => { root.select-mode = false; cmd-input.focus(); cmd-input.paste(); }
             jump-bottom => { root.select-mode = false; root.auto-follow = true; root.scroll-to-bottom(); }
             clear-clicked => { cmd-input.clear-focus(); root.select-mode = false; root.auto-follow = true; root.clear-clicked(); }
             run-chip(cmd) => { if (!root.is-busy) { cmd-input.clear-focus(); root.select-mode = false; root.auto-follow = true; root.send-command(cmd); } }
         }
 
-        TerminalRunningBar { is-busy: root.is-busy; stop-clicked => { root.ctrl-c-clicked(); } }
-
-        // Command input bar: automatically hidden while a command is running in this tab.
+        // Command & live stdin input bar (stays active while a command is running for [Y/n] & input()).
         Rectangle {
-            visible: !root.is-busy;
-            height: root.is-busy ? 0px : 54px;
+            height: 54px;
             vertical-stretch: 0;
             background: Theme.bg-surface;
             clip: true;
@@ -314,18 +303,21 @@ export component TermuxTerminal inherits Rectangle {
 
             HorizontalLayout {
                 padding-left: 10px; padding-right: 10px; padding-top: 7px; padding-bottom: 7px;
-                spacing: 8px; alignment: stretch;
+                spacing: 6px; alignment: stretch;
 
                 Rectangle {
                     horizontal-stretch: 1; min-width: 0px; height: 40px; border-radius: 9px;
                     background: Theme.bg-terminal; border-width: 1px;
-                    border-color: cmd-input.has-focus ? Theme.accent-cyan : Theme.border-subtle;
+                    border-color: cmd-input.has-focus
+                        ? (root.is-busy ? Theme.accent-amber : Theme.accent-cyan)
+                        : (root.is-busy ? Theme.accent-amber.darker(0.35) : Theme.border-subtle);
 
                     HorizontalLayout {
                         padding-left: 10px; padding-right: 10px; spacing: 6px;
 
                         Text {
-                            text: "$"; color: Theme.accent-green;
+                            text: root.is-busy ? ">" : "$";
+                            color: root.is-busy ? Theme.accent-amber : Theme.accent-green;
                             font-family: Theme.mono-font; font-size: 14px; font-weight: 700;
                             vertical-alignment: center;
                         }
@@ -336,14 +328,14 @@ export component TermuxTerminal inherits Rectangle {
                             Text {
                                 visible: cmd-input.text == "" && !cmd-input.has-focus;
                                 width: parent.width; height: parent.height;
-                                text: "Type command (e.g. python3 main.py)";
-                                color: Theme.text-muted; font-family: Theme.mono-font; font-size: 12.5px;
+                                text: root.is-busy ? "Send input (e.g. y) or Enter..." : "Type command (e.g. python3 main.py)";
+                                color: Theme.text-muted; font-family: Theme.mono-font; font-size: 12px;
                                 vertical-alignment: center; overflow: elide;
                             }
 
                             cmd-input := TextInput {
                                 width: parent.width; height: parent.height;
-                                enabled: root.visible && !root.is-busy;
+                                enabled: root.visible;
                                 color: Theme.text-primary;
                                 selection-background-color: self.has-selection ? Theme.selection-bg : transparent;
                                 font-family: Theme.mono-font; font-size: 13px;
@@ -360,14 +352,29 @@ export component TermuxTerminal inherits Rectangle {
                 }
 
                 Rectangle {
-                    width: 66px; height: 40px; border-radius: 9px;
-                    background: send-ta.pressed ? Theme.accent-green.darker(0.18) : Theme.accent-green;
+                    width: 60px; height: 40px; border-radius: 9px;
+                    background: root.is-busy
+                        ? (send-ta.pressed ? Theme.accent-amber.darker(0.18) : Theme.accent-amber)
+                        : (send-ta.pressed ? Theme.accent-green.darker(0.18) : Theme.accent-green);
 
                     Text {
-                        text: "Run"; color: Theme.bg-base; font-size: 13px; font-weight: 700;
+                        text: root.is-busy ? "Send" : "Run"; color: Theme.bg-base; font-size: 13px; font-weight: 700;
                         horizontal-alignment: center; vertical-alignment: center;
                     }
                     send-ta := TouchArea { clicked => { root.submit-cmd(); } }
+                }
+
+                if root.is-busy: Rectangle {
+                    width: 48px; height: 40px; border-radius: 9px;
+                    background: stop-ta.pressed ? Theme.accent-red : Theme.accent-red-soft;
+                    border-width: 1px; border-color: Theme.accent-red;
+
+                    Text {
+                        text: "^C"; color: stop-ta.pressed ? Theme.bg-base : Theme.accent-red;
+                        font-family: Theme.mono-font; font-size: 12px; font-weight: 700;
+                        horizontal-alignment: center; vertical-alignment: center;
+                    }
+                    stop-ta := TouchArea { clicked => { root.ctrl-c-clicked(); } }
                 }
             }
         }

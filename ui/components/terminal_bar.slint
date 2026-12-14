@@ -142,7 +142,7 @@ export component TerminalQuickBar inherits Rectangle {
             VerticalLayout { alignment: center; QuickChip { label: root.select-mode ? "Scroll" : "Select"; accent: root.select-mode; clicked => { root.toggle-select(); } } }
             VerticalLayout { alignment: center; QuickChip { label: "Copy"; accent: true; clicked => { root.copy-clicked(); } } }
             VerticalLayout { alignment: center; QuickChip { label: "All"; accent: true; clicked => { root.select-all-clicked(); } } }
-            VerticalLayout { alignment: center; QuickChip { label: "Paste"; accent: true; muted-disabled: root.is-busy; clicked => { root.paste-clicked(); } } }
+            VerticalLayout { alignment: center; QuickChip { label: "Paste"; accent: true; clicked => { root.paste-clicked(); } } }
             VerticalLayout { alignment: center; QuickChip { label: "End"; clicked => { root.jump-bottom(); } } }
             VerticalLayout { alignment: center; QuickChip { label: "ls"; muted-disabled: root.is-busy; clicked => { root.run-chip("ls -la"); } } }
             VerticalLayout { alignment: center; QuickChip { label: "clear"; clicked => { root.clear-clicked(); } } }

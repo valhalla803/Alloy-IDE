@@ -119,31 +119,34 @@ pub fn clear_active_tab(state: &AppState, weak: &Weak<MainWindow>) {
     sync_terminal_ui(state, weak);
 }
 
-/// Sends a command line to the active tab, auto-starting its shell if offline.
+/// Sends a command line to the active tab, or forwards raw stdin when a command is running.
 pub fn send_command(state: AppState, weak: Weak<MainWindow>, raw_cmd: String) {
-    let cmd = raw_cmd.trim().to_string();
-    if cmd.is_empty() { return; }
-    if cmd == "clear" {
-        clear_active_tab(&state, &weak);
+    let busy_tx = {
+        let mut mgr = lock_unpoisoned(&state.terminal);
+        mgr.active_mut().filter(|s| s.busy).and_then(|s| {
+            s.buffer.push_str(&format!("{raw_cmd}\n"));
+            s.stdin_tx.clone()
+        })
+    };
+    if let Some(tx) = busy_tx {
+        let _ = tx.send(format!("{raw_cmd}\n"));
+        sync_terminal_ui(&state, &weak);
         return;
     }
+    let cmd = raw_cmd.trim().to_string();
+    if cmd.is_empty() { return; }
+    if cmd == "clear" { clear_active_tab(&state, &weak); return; }
     let wrapped = format!("{{ {cmd}; }} 2>&1; printf '\\n{RUN_DONE_MARKER}\\n'");
-    let (tab_id, tx_opt, already_busy) = {
+    let (tab_id, tx_opt) = {
         let mut mgr = lock_unpoisoned(&state.terminal);
         let id = mgr.active_tab_id;
-        let mut busy = false;
         let tx = mgr.by_id_mut(id).and_then(|s| {
-            if s.busy {
-                busy = true;
-                return None;
-            }
             s.busy = true;
             s.buffer.push_str(&format!("$ {cmd}\n"));
             s.stdin_tx.clone()
         });
-        (id, tx, busy)
+        (id, tx)
     };
-    if already_busy { return; }
     if state.bg_run_enabled {
         let _ = crate::android_bg::start_background_service(&format!("Running: {cmd}"));
     }
