@@ -91,7 +91,8 @@ pub struct ParsedCodeAction {
     pub edits: Vec<ParsedTextEdit>,
 }
 
-/// Parses an LSP `textDocument/codeAction` response and extracts the first quick fix for `active_uri`.
+/// Parses an LSP `textDocument/codeAction` response and extracts the first real quick fix for `active_uri`.
+/// Skips lint-suppression actions (such as Ruff's `Disable for this line` / `# noqa`).
 pub fn parse_code_actions(result: &Value, active_uri: &str) -> Option<ParsedCodeAction> {
     let arr = result.as_array()?;
     for action in arr {
@@ -115,11 +116,29 @@ pub fn parse_code_actions(result: &Value, active_uri: &str) -> Option<ParsedCode
                 }
             }
         }
-        if !edits.is_empty() {
+        if !edits.is_empty() && !is_suppression_action(&title, &edits) {
             return Some(ParsedCodeAction { title, edits });
         }
     }
     None
+}
+
+fn is_suppression_action(title: &str, edits: &[ParsedTextEdit]) -> bool {
+    let lower = title.to_ascii_lowercase();
+    if lower.contains("disable for this")
+        || lower.contains("disable rule")
+        || lower.contains("suppress ")
+        || lower.contains("noqa")
+        || lower.contains("ignore this")
+    {
+        return true;
+    }
+    edits.iter().all(|e| {
+        let t = e.new_text.trim().to_ascii_lowercase();
+        t.starts_with("# noqa")
+            || t.starts_with("# type: ignore")
+            || t.starts_with("// eslint-disable")
+    })
 }
 
 fn collect_text_edits(list: &[Value], out: &mut Vec<ParsedTextEdit>) {
@@ -166,7 +185,7 @@ pub fn deliver_code_action_or_toast(weak: &Weak<MainWindow>, fixed: Option<(Stri
             invoke_apply_format(weak, next_code);
             invoke_toast(weak, &format!("Fix: {title}"));
         }
-        None => invoke_toast(weak, "No LSP quick fix for this line"),
+        None => invoke_toast(weak, "No quick fix for this line"),
     }
 }
 
@@ -284,4 +303,3 @@ fn invoke_toast(weak: &Weak<MainWindow>, msg: &str) {
         if let Some(win) = w.upgrade() { win.invoke_show_toast(SharedString::from(m)); }
     });
 }
-

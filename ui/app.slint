@@ -76,7 +76,7 @@ export component MainWindow inherits Window {
     in-out property <[TerminalLineItem]> terminal-lines;
     in-out property <bool> termux-ready: false;
     in-out property <string> termux-status: "SETUP";
-    in-out property <bool> terminal-busy: false;
+    in-out property <bool> terminal-busy: false; in-out property <bool> terminal-tui-mode: false;
     in-out property <[TerminalTabItem]> terminal-tabs;
     property <bool> edit-menu-open: false;
     property <string> toast-message: "";
@@ -121,8 +121,8 @@ export component MainWindow inherits Window {
 
     // Termux Terminal callbacks
     callback run-code();
-    callback send-terminal-command(string);
-    callback send-terminal-ctrl-c();
+    callback send-terminal-command(string); callback send-terminal-raw-key(string);
+    callback resize-terminal(int, int); callback send-terminal-ctrl-c();
     callback restart-terminal();
     callback clear-terminal();
     callback new-terminal-tab();
@@ -356,7 +356,7 @@ export component MainWindow inherits Window {
         output-lines: root.terminal-lines;
         termux-ready: root.termux-ready;
         status-label: root.termux-status;
-        is-busy: root.terminal-busy;
+        is-busy: root.terminal-busy; tui-mode: root.terminal-tui-mode;
         tabs: root.terminal-tabs;
 
         back-clicked => {
@@ -364,6 +364,8 @@ export component MainWindow inherits Window {
             if (root.lsp-missing) { root.restart-lsp(); }
         }
         send-command(cmd) => { root.send-terminal-command(cmd); }
+        send-raw-key(k) => { root.send-terminal-raw-key(k); }
+        resize-terminal(r, c) => { root.resize-terminal(r, c); }
         ctrl-c-clicked => { root.send-terminal-ctrl-c(); }
         restart-clicked => { root.restart-terminal(); }
         clear-clicked => { root.clear-terminal(); }

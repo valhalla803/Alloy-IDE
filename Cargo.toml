@@ -1,6 +1,6 @@
 [package]
 name = "alloy-ide"
-version = "0.1.2"
+version = "0.1.4"
 edition = "2024"
 license = "GPL-3.0-only"
 
@@ -14,6 +14,7 @@ libc = "0.2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+vt100 = "0.15.2"
 alloy-pyfix = { git = "https://github.com/valhalla803/alloy-pyfix", tag = "v0.1.1" }
 
 [build-dependencies]
@@ -83,4 +84,3 @@ categories = ["android.intent.category.LAUNCHER"]
 # [package.metadata.android.signing.release]
 # path = "/path/to/your-release.jks"
 # keystore_password = "your_keystore_password"
-

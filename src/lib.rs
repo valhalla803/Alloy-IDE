@@ -19,6 +19,7 @@ pub mod state;
 pub mod syntax;
 pub mod terminal;
 pub mod terminal_buffer;
+pub mod terminal_pty;
 pub mod termux_env;
 pub mod theme_config;
 pub mod ui_sync;
@@ -304,6 +305,8 @@ fn wire_terminal_and_theme_callbacks(
 
     let (w, s) = (window.as_weak(), Rc::clone(state));
     window.on_send_terminal_command(move |cmd| { terminal::send_command(s.borrow().clone(), w.clone(), cmd.to_string()); });
+    let s = Rc::clone(state); window.on_send_terminal_raw_key(move |k| { terminal::send_raw_key(&s.borrow(), k.as_str()); });
+    let (w, s) = (window.as_weak(), Rc::clone(state)); window.on_resize_terminal(move |r, c| { terminal::resize_terminal(&s.borrow(), &w, r, c); });
     let (w, s) = (window.as_weak(), Rc::clone(state));
     window.on_send_terminal_ctrl_c(move || { terminal::send_ctrl_c(&s.borrow(), &w); });
     let (w, s) = (window.as_weak(), Rc::clone(state));
